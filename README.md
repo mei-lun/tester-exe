@@ -1,7 +1,0 @@
-# tester-exe
-
-面向 Unity 游戏客户端与游戏服务端的自动化测试盒子。
-
-## 文档
-
-- [测试盒子架构与实施计划](docs/testbox-plan.md)

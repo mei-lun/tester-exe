@@ -1,0 +1,3 @@
+# Windows 批处理文件必须是 CRLF：换成 LF 后 cmd.exe 会解析错，悄悄跳过步骤
+*.cmd text eol=crlf
+*.bat text eol=crlf

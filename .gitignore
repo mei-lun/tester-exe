@@ -1,0 +1,7 @@
+# 构建产物和 Python 缓存
+build/
+bin/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
