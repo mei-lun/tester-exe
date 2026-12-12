@@ -19,5 +19,8 @@ components\window-capture\build.cmd
 
 需要 Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载和 Windows SDK。构建不改系统。
 
+仓库根目录的 `workbench/` 是这两个组件的第一个宿主程序：双击根目录的 `start.cmd` 打开，
+见 [workbench/README.md](../workbench/README.md)。
+
 原来的实现（input-controller 的 C++ bridge、screenshot-recognition 的 Python 程序）保留在 git 历史里，
 见提交 `a4db0c9`；工作树里不再保留。

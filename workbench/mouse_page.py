@@ -1,0 +1,361 @@
+"""第二页：鼠标控制。输入坐标，用 TestBox.InputController 模拟鼠标。"""
+
+from __future__ import annotations
+
+import tkinter as tk
+from tkinter import ttk
+
+import comhost
+from coordinates import parse_coordinate
+import win32util
+
+# (下拉框里显示的名字, 说明)
+COORDINATE_SYSTEMS = (
+    ("相对目标窗口", "以第一页画面的左上角为 (0, 0)"),
+    ("屏幕绝对坐标", "以整个桌面的左上角为 (0, 0)，物理像素"),
+)
+RELATIVE, ABSOLUTE = 0, 1
+BUTTONS = (("left", "左键"), ("right", "右键"), ("middle", "中键"))
+
+ARM_CONTEXT = "TestBox 工作台"
+ARMED_COLOR = "#b00020"
+ERROR_COLOR = "#b00020"
+HINT_COLOR = "#666666"
+ENTRY_FONT = ("Consolas", 10)
+CURSOR_INTERVAL_MS = 100
+
+
+class MousePage(ttk.Frame):
+    """组件在 Arm() 之前拒绝一切输入，所以按钮在启用以前都是灰的；每次动作前再核对一次 Armed。"""
+
+    def __init__(self, parent: tk.Misc, app) -> None:
+        super().__init__(parent, padding=(8, 6))
+        self.app = app
+        self._armed = False
+        self._button = tk.StringVar(value="left")
+        self._system = RELATIVE
+        self._closing = False
+        self._build()
+        self._update_controls()
+        self._update_labels()
+        self.after(CURSOR_INTERVAL_MS, self._tick)
+
+    @property
+    def armed(self) -> bool:
+        return self._armed
+
+    def _build(self) -> None:
+        self.columnconfigure(0, weight=1)
+
+        arm = ttk.LabelFrame(self, text="启用", padding=(8, 4))
+        arm.grid(row=0, column=0, sticky="ew")
+        self.arm_button = ttk.Button(arm, text="启用模拟输入", command=self.toggle_arm)
+        self.arm_button.pack(side="left")
+        self.arm_label = ttk.Label(arm, text="", padding=(10, 0))
+        self.arm_label.pack(side="left")
+
+        coord = ttk.LabelFrame(self, text="坐标", padding=(8, 4))
+        coord.grid(row=1, column=0, sticky="ew", pady=(6, 0))
+        ttk.Label(coord, text="坐标系").grid(row=0, column=0, sticky="w")
+        self.system_box = ttk.Combobox(coord, state="readonly", width=12, values=[name for name, _hint in COORDINATE_SYSTEMS])
+        self.system_box.current(RELATIVE)
+        self.system_box.grid(row=0, column=1, sticky="w", padx=(6, 10))
+        self.system_hint = ttk.Label(coord, text=COORDINATE_SYSTEMS[RELATIVE][1], foreground=HINT_COLOR)
+        self.system_hint.grid(row=0, column=2, columnspan=4, sticky="w")
+        ttk.Label(coord, text="目标窗口").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        self.target_label = ttk.Label(coord, text="")
+        self.target_label.grid(row=1, column=1, columnspan=5, sticky="w", padx=(6, 0), pady=(4, 0))
+        ttk.Label(coord, text="X").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        self.x_entry = ttk.Entry(coord, width=9, font=ENTRY_FONT)
+        self.x_entry.grid(row=2, column=1, sticky="w", padx=(6, 0), pady=(6, 0))
+        ttk.Label(coord, text="Y").grid(row=2, column=2, sticky="w", padx=(10, 0), pady=(6, 0))
+        self.y_entry = ttk.Entry(coord, width=9, font=ENTRY_FONT)
+        self.y_entry.grid(row=2, column=3, sticky="w", padx=(6, 10), pady=(6, 0))
+        self.screen_label = ttk.Label(coord, padding=(0, 4))
+        self.screen_label.grid(row=2, column=4, columnspan=2, sticky="w", pady=(6, 0))
+        self.cursor_button = ttk.Button(coord, text="取当前鼠标位置", command=self.take_cursor)
+        self.cursor_button.grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        self.cursor_label = ttk.Label(coord, foreground=HINT_COLOR)
+        self.cursor_label.grid(row=3, column=2, columnspan=4, sticky="w", pady=(8, 0))
+        ttk.Label(coord, text="在第一页的画面上点一下，那个点会填进 X、Y。", foreground=HINT_COLOR).grid(
+            row=4, column=0, columnspan=6, sticky="w", pady=(6, 0)
+        )
+        for entry in (self.x_entry, self.y_entry):
+            # 输入框里的内容一变（打字、粘贴、程序填入）就重算。校验回调在改动生效之前调用，所以推到空闲时再算。
+            entry.configure(validate="key", validatecommand=self._edited)
+        self.system_box.bind("<<ComboboxSelected>>", lambda _event: self._system_changed())
+
+        action = ttk.LabelFrame(self, text="动作", padding=(8, 4))
+        action.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        ttk.Label(action, text="鼠标键").grid(row=0, column=0, sticky="w")
+        column = 1
+        for value, text in BUTTONS:
+            ttk.Radiobutton(action, text=text, value=value, variable=self._button).grid(
+                row=0, column=column, sticky="w", padx=(6, 0)
+            )
+            column += 1
+        ttk.Separator(action, orient="vertical").grid(row=0, column=column, sticky="ns", padx=(14, 12))
+        column += 1
+        self.action_buttons: dict[str, ttk.Button] = {}
+        for name, callback in (
+            ("移动到", self.move_to),
+            ("单击", self.click),
+            ("按下", self.button_down),
+            ("松开", self.button_up),
+        ):
+            button = ttk.Button(action, text=name, width=8, command=callback)
+            button.grid(row=0, column=column, sticky="w", padx=(0, 6))
+            column += 1
+            self.action_buttons[name] = button
+        self.release_button = ttk.Button(action, text="全部松开", command=self.release_all)
+        self.release_button.grid(row=0, column=column, sticky="w", padx=(18, 0))
+        ttk.Label(
+            action,
+            text="移动到、单击用上面的坐标；按下、松开在鼠标当前位置进行。按住超过 3 秒会被看门狗自动松开。",
+            foreground=HINT_COLOR,
+        ).grid(row=1, column=0, columnspan=column + 1, sticky="w", pady=(6, 0))
+
+    # ---- 坐标换算 ----
+
+    def _edited(self) -> bool:
+        self.after_idle(self._update_labels)
+        return True  # 回调必须返回布尔值，表示接受这次输入
+
+    def _relative(self) -> bool:
+        return self._system != ABSOLUTE
+
+    def screen_point(self, system: int | None = None) -> tuple[int, int]:
+        """输入框里的点在屏幕上的位置。坐标系是相对的而没有目标窗口时抛 ValueError。"""
+        system = self._system if system is None else system
+        x = parse_coordinate(self.x_entry.get(), "X")
+        y = parse_coordinate(self.y_entry.get(), "Y")
+        if system == ABSOLUTE:
+            return x, y
+        return self.app.current_mapping().to_screen(x, y)
+
+    def entry_point(self, screen_x: int, screen_y: int, system: int | None = None) -> tuple[int, int]:
+        """屏幕上的一个点，按坐标系写成输入框里的 X、Y。"""
+        system = self._system if system is None else system
+        if system == ABSOLUTE:
+            return screen_x, screen_y
+        return self.app.current_mapping().to_image(screen_x, screen_y)
+
+    def fill_point(self, x: int, y: int, screen_x: int, screen_y: int) -> None:
+        """第一页取来的点：按当前的坐标系填进输入框。"""
+        self._fill(*self.entry_point(screen_x, screen_y))
+
+    def _fill(self, x: int, y: int) -> None:
+        for entry, value in ((self.x_entry, x), (self.y_entry, y)):
+            entry.delete(0, "end")
+            entry.insert(0, str(value))
+        self._update_labels()
+
+    def _system_changed(self) -> None:
+        # 换了坐标系，输入框里的点还是屏幕上的同一个点，只是换一种写法。
+        previous, self._system = self._system, self.system_box.current()
+        self.system_hint.configure(text=COORDINATE_SYSTEMS[self._system][1])
+        try:
+            screen_x, screen_y = self.screen_point(previous)
+            x, y = self.entry_point(screen_x, screen_y)
+        except ValueError:
+            self._update_labels()
+            return
+        self._fill(x, y)
+
+    def take_cursor(self) -> None:
+        screen_x, screen_y = win32util.cursor_pos()
+        try:
+            x, y = self.entry_point(screen_x, screen_y)
+        except ValueError as error:
+            self.app.fail(str(error))
+            return
+        self._fill(x, y)
+        self.app.log("取当前鼠标位置：屏幕 (%d, %d)" % (screen_x, screen_y))
+
+    def target_changed(self) -> None:
+        self._update_labels()
+
+    def _update_labels(self) -> None:
+        target = self.app.target
+        if target is None:
+            self.target_label.configure(text="还没有选择（在“窗口获取”页里选）", foreground=HINT_COLOR)
+        else:
+            self.target_label.configure(
+                text="%s（句柄 %d）" % (target["title"] or "(无标题)", target["handle"]), foreground=self.app.text_color
+            )
+        try:
+            screen_x, screen_y = self.screen_point()
+        except ValueError as error:
+            if not self.x_entry.get().strip() and not self.y_entry.get().strip():
+                # 还没填：不算错，给一句提示就行。
+                self.screen_label.configure(text="填入 X、Y 后显示对应的屏幕坐标", foreground=HINT_COLOR)
+            else:
+                self.screen_label.configure(text=str(error), foreground=ERROR_COLOR)
+        else:
+            self.screen_label.configure(text="→ 屏幕坐标 (%d, %d)" % (screen_x, screen_y), foreground=self.app.text_color)
+        self._update_cursor()
+
+    def _update_cursor(self) -> None:
+        screen_x, screen_y = win32util.cursor_pos()
+        text = "当前光标：屏幕 (%d, %d)" % (screen_x, screen_y)
+        try:
+            x, y = self.entry_point(screen_x, screen_y)
+        except ValueError:
+            pass
+        else:
+            text += "，窗口 (%d, %d)" % (x, y)
+        self.cursor_label.configure(text=text)
+
+    def _tick(self) -> None:
+        if self._closing:
+            return
+        self._update_cursor()
+        self.after(CURSOR_INTERVAL_MS, self._tick)
+
+    # ---- 启用、停用 ----
+
+    def toggle_arm(self) -> None:
+        if self._armed:
+            self.disarm()
+        else:
+            self.arm()
+
+    def arm(self) -> bool:
+        controller = self.app.controller
+        if controller is None:
+            self.app.fail("输入模拟组件不可用，没法启用。")
+            return False
+        try:
+            self.app.com_call_input("启用模拟输入", lambda: setattr(controller, "MoveToEnabled", True))
+            self.app.com_call_input("启用模拟输入", controller.Arm, ARM_CONTEXT)
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            return False
+        self._armed = True
+        self._update_controls()
+        self.app.log("模拟输入已启用：下面的按钮会真的操作鼠标。")
+        return True
+
+    def disarm(self) -> bool:
+        self._armed = False
+        self._update_controls()
+        if self.app.controller is None:
+            return False
+        try:
+            released = self.app.com_call_input("停用模拟输入", self.app.controller.Disarm)
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            return False
+        if released is False:
+            self.app.fail("模拟输入已停用，但组件无法确认鼠标键和按键都已经松开。")
+            return False
+        self.app.log("模拟输入已停用。")
+        return True
+
+    def _sync_armed(self) -> None:
+        """动作失败后组件会自己停用，按组件的实际状态改界面。"""
+        armed = False
+        if self.app.controller is not None:
+            try:
+                armed = bool(self.app.com_call_input("查询模拟输入状态", lambda: self.app.controller.Armed))
+            except comhost.ComponentError:
+                armed = False
+        self._armed = armed
+        self._update_controls()
+
+    def _ensure_armed(self) -> bool:
+        """每次动作前问组件一次；没有启用就说明原因，不发任何东西。"""
+        if self.app.controller is None:
+            self.app.fail("输入模拟组件不可用，见日志。")
+            return False
+        try:
+            armed = bool(self.app.com_call_input("查询模拟输入状态", lambda: self.app.controller.Armed))
+        except comhost.ComponentError as error:
+            self._armed = False
+            self._update_controls()
+            self.app.fail(error.text)
+            return False
+        self._armed = armed
+        if not armed:
+            self._update_controls()
+            self.app.fail("模拟输入还没有启用。先点“启用模拟输入”。")
+            return False
+        return True
+
+    # ---- 动作 ----
+
+    def _perform(self, name: str, action, uses_point: bool) -> None:
+        """做一个动作并写日志。带坐标的动作调 action(x, y)，不带坐标的调 action()。"""
+        if not self._ensure_armed():
+            return
+        button = self._button.get()
+        try:
+            if uses_point:
+                x = parse_coordinate(self.x_entry.get(), "X")
+                y = parse_coordinate(self.y_entry.get(), "Y")
+                if self._relative():
+                    self.app.validate_target()
+                    screen_x, screen_y = self.app.current_mapping().to_screen(x, y)
+                    where = "窗口 (%d, %d)，屏幕 (%d, %d)" % (x, y, screen_x, screen_y)
+                else:
+                    screen_x, screen_y = x, y
+                    where = "屏幕 (%d, %d)" % (screen_x, screen_y)
+                action(screen_x, screen_y)
+            else:
+                where = "鼠标当前位置"
+                action()
+        except ValueError as error:
+            self.app.fail(str(error))
+            return
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            self._sync_armed()
+            return
+        self.app.log("%s%s：%s" % (name, "" if name == "移动到" else "（%s）" % button, where))
+
+    def move_to(self) -> None:
+        self._perform("移动到", lambda x, y: self.app.com_call_input("移动鼠标", self.app.controller.MoveTo, x, y), True)
+
+    def click(self) -> None:
+        self._perform("单击", self._click_at, True)
+
+    def _click_at(self, x: int, y: int) -> None:
+        self.app.com_call_input("单击", self.app.controller.ClickAt, self._button.get(), x, y)
+
+    def button_down(self) -> None:
+        self._perform("按下", lambda: self.app.com_call_input("按下鼠标键", self.app.controller.ButtonDown, self._button.get()), False)
+
+    def button_up(self) -> None:
+        self._perform("松开", lambda: self.app.com_call_input("松开鼠标键", self.app.controller.ButtonUp, self._button.get()), False)
+
+    def release_all(self) -> None:
+        if not self._ensure_armed():
+            return
+        try:
+            released = self.app.com_call_input("全部松开", self.app.controller.ReleaseAll)
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            self._sync_armed()
+            return
+        if released is False:
+            self.app.fail("组件无法确认鼠标键和按键都已经松开。")
+        else:
+            self.app.log("全部松开：完成")
+
+    # ---- 界面状态 ----
+
+    def _update_controls(self) -> None:
+        state = "normal" if self._armed else "disabled"
+        for button in self.action_buttons.values():
+            button.configure(state=state)
+        self.release_button.configure(state=state)
+        self.arm_button.configure(text="停用模拟输入" if self._armed else "启用模拟输入")
+        if self._armed:
+            text, color = "● 已启用：下面的按钮会真的操作桌面上的鼠标。", ARMED_COLOR
+        else:
+            text, color = "未启用：不会发出任何鼠标输入。", HINT_COLOR
+        self.arm_label.configure(text=text, foreground=color)
+        self.app.update_status()
+
+    def close(self) -> None:
+        self._closing = True
