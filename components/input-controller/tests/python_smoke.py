@@ -5,7 +5,7 @@
 
 用法（在装了 pywin32 的环境里）：
     python tests\\python_smoke.py                 # 免注册：按 bin\\x64\\TestBox.InputController.manifest 激活
-    python tests\\python_smoke.py --registered    # 走注册表：需要先 regsvr32 /n /i:user bin\\x64\\TestBox.InputController.dll
+    python tests\\python_smoke.py --registered    # 走注册表：需要先 regsvr32 /s /n /i:user bin\\x64\\TestBox.InputController.dll
     python tests\\python_smoke.py --dll-dir DIR   # 指定 DLL 和清单所在目录
 """
 

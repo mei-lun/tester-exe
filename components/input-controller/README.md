@@ -74,11 +74,13 @@ ProgID 是 `TestBox.InputController`，CLSID 是 `{545B62AE-5A1A-4387-9B7A-95174
 ### 注册
 
 ```
-regsvr32 /n /i:user bin\x64\TestBox.InputController.dll     :: 登记到当前用户，不需要管理员
-regsvr32 /n /u /i:user bin\x64\TestBox.InputController.dll  :: 注销（可以重复执行）
-regsvr32 bin\x64\TestBox.InputController.dll                :: 登记到本机，需要管理员
-regsvr32 /u bin\x64\TestBox.InputController.dll             :: 从本机注销
+regsvr32 /s /n /i:user bin\x64\TestBox.InputController.dll     :: 登记到当前用户，不需要管理员
+regsvr32 /s /n /u /i:user bin\x64\TestBox.InputController.dll  :: 注销（可以重复执行）
+regsvr32 /s bin\x64\TestBox.InputController.dll                :: 登记到本机，需要管理员
+regsvr32 /s /u bin\x64\TestBox.InputController.dll             :: 从本机注销
 ```
+
+`/s` 是不弹提示框，结果看退出码。不加的话 regsvr32 会弹一个提示框并等人点确定，脚本会卡在那里。
 
 登记的是 CLSID、ProgID 和类型库。DLL 移动或删除后要先注销，否则按 ProgID 激活会找不到服务器。
 按用户登记和注销验证过；登记到本机需要管理员权限，没有验证。
