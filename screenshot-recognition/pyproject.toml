@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "screenshot-recognition"
+version = "0.1.0"
+description = "按 PID 截取目标窗口、手工建立模板并用 OpenCV 模板匹配实时识别的独立程序"
+readme = "README.md"
+requires-python = ">=3.11"
+# 版本下限只表示 API 需求；实际验证通过的组合见 requirements-lock.txt。
+dependencies = [
+    "pywin32>=306; sys_platform == 'win32'",
+    "Pillow>=11.2.1",
+    "opencv-python>=4.10",
+    "numpy>=1.26",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+screenshot-recognition = "screenshot_recognition.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "gui: 需要 Tk 和可交互桌面会话",
+    "win32: 需要真实的 Win32 窗口（会短暂弹出测试窗口）",
+]

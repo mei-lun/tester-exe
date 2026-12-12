@@ -1,0 +1,27 @@
+{
+  "bridge": {
+    "executable": "bin/HIDDriverBridge.exe",
+    "startup_timeout_ms": 5000,
+    "command_timeout_ms": 1500,
+    "press_delay_ms": 30,
+    "type_char_delay_ms": 30,
+    "move_timeout_ms": 2000
+  },
+  "input": {
+    "start_armed": false,
+    "queue_capacity": 64,
+    "queue_policy": "reject_new",
+    "max_mouse_delta": 127,
+    "max_text_length": 128,
+    "max_key_hold_ms": 3000,
+    "min_action_interval_ms": 80
+  },
+  "coordinate": {
+    "mode": "unverified",
+    "display": "primary",
+    "dpi_aware": true
+  },
+  "logging": {
+    "record_text_payload": false
+  }
+}

@@ -1,0 +1,13 @@
+﻿################################################################################
+# 此 .gitignore 文件已由 Microsoft(R) Visual Studio 自动创建。
+################################################################################
+
+/.vs
+/HIDDriver/x64/Release
+/HIDDriverLib/x64/Release
+/HIDDriverLibTest/x64/Release
+/x64/Release
+/HIDDriver/x64/Debug
+/HIDDriverLib/x64/Debug
+/HIDDriverLibTest/x64/Debug
+/x64/Debug
