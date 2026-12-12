@@ -1,0 +1,221 @@
+// TestBox.WindowCapture: interface of the window capture component.
+// build.cmd hands this file to MIDL, which generates the C++ header and the type library.
+// Keep this file pure ASCII: MIDL reads it in the machine's ANSI code page, and non-ASCII text
+// would make the type library differ between machines. See README.md for the interface reference.
+
+import "oaidl.idl";
+import "ocidl.idl";
+
+// The value objects handed out by IWindowCapture are defined below it.
+interface IWindowInfo;
+interface IProcessInfo;
+interface IWindowTarget;
+interface ICapturedFrame;
+
+[
+    object,
+    uuid(C77E8C1D-24B9-48DB-A1F4-85A57819D362),
+    dual,
+    nonextensible,
+    oleautomation,
+    pointer_default(unique)
+]
+interface IWindowCapture : IDispatch
+{
+    [id(0x00000001), propget, helpstring("Component version, for example 0.1.0")]
+    HRESULT Version([out, retval] BSTR* value);
+    [id(0x00000002), propget, helpstring("Bounds of the whole virtual desktop in physical pixels: left, top, right, bottom")]
+    HRESULT DesktopRect([out, retval] SAFEARRAY(LONG)* value);
+
+    // ---- Finding windows ----
+
+    [id(0x00000010), helpstring("Visible, non-empty application windows owned by pid, in Z order. One process can own several: never assume the first one is the right one")]
+    HRESULT ListWindowsForPid([in] LONG pid, [out, retval] SAFEARRAY(VARIANT)* windows);
+    [id(0x00000011), helpstring("ListWindowsForPid narrowed to windows whose title contains titleContains (case-insensitive). An empty string keeps all")]
+    HRESULT FindWindowsByTitle([in] LONG pid, [in] BSTR titleContains, [out, retval] SAFEARRAY(VARIANT)* windows);
+    [id(0x00000012), helpstring("Describes one top-level window. CAPTURE_E_WINDOW_LOST if handle is not a window")]
+    HRESULT GetWindowInfo([in] hyper handle, [out, retval] IWindowInfo** info);
+    [id(0x00000013), helpstring("Ids of the processes whose executable file name matches, with or without the .exe suffix, case-insensitive. Several instances share one name")]
+    HRESULT FindPidsByProcessName([in] BSTR executableName, [out, retval] SAFEARRAY(LONG)* pids);
+    [id(0x00000014), helpstring("Processes that own at least one visible, titled window, sorted by name")]
+    HRESULT ListProcessesWithWindows([out, retval] SAFEARRAY(VARIANT)* processes);
+    [id(0x00000015), helpstring("Executable file name of the process. Empty when the process is gone or cannot be queried")]
+    HRESULT GetProcessName([in] LONG pid, [out, retval] BSTR* name);
+    [id(0x00000016), helpstring("Creation time of the process as seconds since 1970-01-01 UTC. 0 when the process is gone or cannot be queried")]
+    HRESULT GetProcessCreateTime([in] LONG pid, [out, retval] DOUBLE* seconds);
+
+    // ---- Making sure a handle is still the window that was chosen ----
+
+    [id(0x00000020), helpstring("Records handle, pid and the process creation time. pid 0 means the process that owns handle right now")]
+    HRESULT CreateTarget([in] hyper handle, [in] LONG pid, [out, retval] IWindowTarget** target);
+    [id(0x00000021), helpstring("Checks that handle is still a window and still owned by expectedPid (0 skips that check). Returns the owning pid")]
+    HRESULT ValidateWindow([in] hyper handle, [in, defaultvalue(0)] LONG expectedPid, [out, retval] LONG* pid);
+
+    // ---- Capture ----
+
+    [id(0x00000030), helpstring("Captures a window. backend: window_dc, print_window or screen_region; area: window or client; expectedPid 0 skips the owner check")]
+    HRESULT Capture([in] hyper handle,
+                    [in] BSTR backend,
+                    [in, defaultvalue(L"window")] BSTR area,
+                    [in, defaultvalue(0)] LONG expectedPid,
+                    [in, defaultvalue(TRUE)] VARIANT_BOOL fullContent,
+                    [out, retval] ICapturedFrame** frame);
+};
+
+[
+    object,
+    uuid(58C6F79E-5D7F-4762-8822-703F5592EA6D),
+    dual,
+    nonextensible,
+    oleautomation,
+    pointer_default(unique)
+]
+interface IWindowInfo : IDispatch
+{
+    [id(0x00000001), propget, helpstring("Window handle")]
+    HRESULT Handle([out, retval] hyper* value);
+    [id(0x00000002), propget, helpstring("Id of the process that owns the window")]
+    HRESULT Pid([out, retval] LONG* value);
+    [id(0x00000003), propget, helpstring("Window title, without surrounding blanks")]
+    HRESULT Title([out, retval] BSTR* value);
+    [id(0x00000004), propget, helpstring("Window class name")]
+    HRESULT ClassName([out, retval] BSTR* value);
+    [id(0x00000005), propget, helpstring("Window rectangle in physical pixels")]
+    HRESULT Left([out, retval] LONG* value);
+    [id(0x00000006), propget]
+    HRESULT Top([out, retval] LONG* value);
+    [id(0x00000007), propget]
+    HRESULT Right([out, retval] LONG* value);
+    [id(0x00000008), propget]
+    HRESULT Bottom([out, retval] LONG* value);
+    [id(0x00000009), propget]
+    HRESULT Width([out, retval] LONG* value);
+    [id(0x0000000A), propget]
+    HRESULT Height([out, retval] LONG* value);
+    [id(0x0000000B), propget, helpstring("Title, or the class name and handle when the title is empty")]
+    HRESULT DisplayTitle([out, retval] BSTR* value);
+};
+
+[
+    object,
+    uuid(355B0B86-DBF0-44AC-B4AD-E2CBDE75E3EE),
+    dual,
+    nonextensible,
+    oleautomation,
+    pointer_default(unique)
+]
+interface IProcessInfo : IDispatch
+{
+    [id(0x00000001), propget]
+    HRESULT Pid([out, retval] LONG* value);
+    [id(0x00000002), propget]
+    HRESULT Name([out, retval] BSTR* value);
+    [id(0x00000003), propget, helpstring("Visible, titled windows with a usable size")]
+    HRESULT WindowCount([out, retval] LONG* value);
+};
+
+[
+    object,
+    uuid(2E70AC40-F38D-42A3-A8C7-33A489FF74CF),
+    dual,
+    nonextensible,
+    oleautomation,
+    pointer_default(unique)
+]
+interface IWindowTarget : IDispatch
+{
+    [id(0x00000001), propget]
+    HRESULT Handle([out, retval] hyper* value);
+    [id(0x00000002), propget]
+    HRESULT Pid([out, retval] LONG* value);
+    [id(0x00000003), propget, helpstring("Creation time of the process in seconds since 1970-01-01 UTC, or 0 when it could not be read")]
+    HRESULT CreateTime([out, retval] DOUBLE* value);
+    // Handle and pid are only numbers and get reused after a window closes or a process exits.
+    [id(0x00000010), helpstring("Call before every capture: CAPTURE_E_WINDOW_LOST when the window is gone, now belongs to another process, or the process was restarted")]
+    HRESULT Validate();
+};
+
+[
+    object,
+    uuid(8B5133C0-FFB6-4CCC-A0D2-73A37E031D9C),
+    dual,
+    nonextensible,
+    oleautomation,
+    pointer_default(unique)
+]
+interface ICapturedFrame : IDispatch
+{
+    [id(0x00000001), propget]
+    HRESULT Width([out, retval] LONG* value);
+    [id(0x00000002), propget]
+    HRESULT Height([out, retval] LONG* value);
+    [id(0x00000003), propget, helpstring("Bytes per row in Pixels. Rows are padded to a multiple of four")]
+    HRESULT Stride([out, retval] LONG* value);
+    // Pixels: top-down rows of BGR triples, Width*3 useful bytes per row, Stride bytes apart.
+    [id(0x00000004), propget]
+    HRESULT Pixels([out, retval] SAFEARRAY(BYTE)* value);
+    [id(0x00000005), propget, helpstring("Screen rectangle that was captured, in physical pixels. Its top-left corner is the image origin")]
+    HRESULT Left([out, retval] LONG* value);
+    [id(0x00000006), propget]
+    HRESULT Top([out, retval] LONG* value);
+    [id(0x00000007), propget]
+    HRESULT Right([out, retval] LONG* value);
+    [id(0x00000008), propget]
+    HRESULT Bottom([out, retval] LONG* value);
+    [id(0x00000009), propget, helpstring("The backend that produced the frame")]
+    HRESULT Backend([out, retval] BSTR* value);
+    [id(0x0000000A), propget, helpstring("window or client")]
+    HRESULT Area([out, retval] BSTR* value);
+    [id(0x00000010), helpstring("Writes the frame as a 24-bit BMP file, overwriting an existing file")]
+    HRESULT SaveAsBmp([in] BSTR path);
+};
+
+[
+    uuid(AB1B92D8-77F8-4E68-8B02-42B02C86C03D),
+    version(1.0),
+    helpstring("TestBox Window Capture 1.0 Type Library")
+]
+library TestBoxWindowCaptureLib
+{
+    importlib("stdole2.tlb");
+
+    interface IWindowCapture;
+    interface IWindowInfo;
+    interface IProcessInfo;
+    interface IWindowTarget;
+    interface ICapturedFrame;
+
+    [
+        uuid(6D42D85A-E5F4-4E54-A8B1-A0C3D37C705C),
+        helpstring("Finds windows and captures them as pixel frames without activating them")
+    ]
+    coclass WindowCapture
+    {
+        [default] interface IWindowCapture;
+    };
+
+    // The objects below are only handed out by WindowCapture; they cannot be created.
+    [uuid(9DE50098-D446-4C66-A227-888339270E72), noncreatable]
+    coclass WindowInfo
+    {
+        [default] interface IWindowInfo;
+    };
+
+    [uuid(798F37CB-0338-4865-889B-D6C87FA8ACCE), noncreatable]
+    coclass ProcessInfo
+    {
+        [default] interface IProcessInfo;
+    };
+
+    [uuid(26BC1B2F-D8DC-4E49-A320-64933117CA0E), noncreatable]
+    coclass WindowTarget
+    {
+        [default] interface IWindowTarget;
+    };
+
+    [uuid(F9082165-0333-46DD-B463-77B9C3FFAB96), noncreatable]
+    coclass CapturedFrame
+    {
+        [default] interface ICapturedFrame;
+    };
+};

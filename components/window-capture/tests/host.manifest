@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- 测试宿主程序的清单：免注册激活同目录下的 TestBox.WindowCapture.dll。内容与
+     manifest\TestBox.WindowCapture.manifest 的 <file>、<comInterfaceExternalProxyStub> 两段一致。 -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="TestBox.WindowCapture.Tests" version="1.0.0.0"/>
+
+  <file name="TestBox.WindowCapture.dll">
+    <comClass clsid="{6D42D85A-E5F4-4E54-A8B1-A0C3D37C705C}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" progid="TestBox.WindowCapture" threadingModel="both"/>
+    <typelib tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" version="1.0" helpdir=""/>
+  </file>
+
+  <comInterfaceExternalProxyStub name="IWindowCapture" iid="{C77E8C1D-24B9-48DB-A1F4-85A57819D362}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="IWindowInfo" iid="{58C6F79E-5D7F-4762-8822-703F5592EA6D}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="IProcessInfo" iid="{355B0B86-DBF0-44AC-B4AD-E2CBDE75E3EE}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="IWindowTarget" iid="{2E70AC40-F38D-42A3-A8C7-33A489FF74CF}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="ICapturedFrame" iid="{8B5133C0-FFB6-4CCC-A0D2-73A37E031D9C}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+</assembly>

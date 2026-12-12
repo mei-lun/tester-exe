@@ -111,6 +111,9 @@ std::string narrow(std::wstring_view utf16);
 SAFEARRAY* createStringArray(const std::vector<std::wstring>& items);
 SAFEARRAY* createLongArray(const std::int32_t* data, std::size_t count);
 SAFEARRAY* createByteArray(const std::uint8_t* data, std::size_t size);
+// 一维对象数组，元素是 VT_DISPATCH（脚本语言里就是对象组成的数组）。每个指针带着的一个引用在这里放掉：
+// 成功时数组自己持有引用，失败时一并放掉，调用方两种情况都不用管。
+SAFEARRAY* createObjectArray(IDispatch* const* items, std::size_t count);
 // 读取一维字符串数组（BSTR 数组，或元素都是字符串的 VARIANT 数组）和 I4 数组。
 // array 为空指针时 items 为空并返回 true；类型不符时返回 false。
 bool readStringArray(SAFEARRAY* array, std::vector<std::wstring>& items);

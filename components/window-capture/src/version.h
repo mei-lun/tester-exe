@@ -1,0 +1,8 @@
+#pragma once
+
+// 组件版本。数值的三个宏供版本信息资源使用，必须和 VERSION 字符串一致（tests 会核对）。
+
+#define TESTBOX_CAPTURE_VERSION "0.1.0"
+#define TESTBOX_CAPTURE_VERSION_MAJOR 0
+#define TESTBOX_CAPTURE_VERSION_MINOR 1
+#define TESTBOX_CAPTURE_VERSION_PATCH 0

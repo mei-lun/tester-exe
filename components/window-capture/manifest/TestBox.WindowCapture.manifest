@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  免注册（reg-free）使用 TestBox.WindowCapture 时用的清单。
+
+  两种用法，都不需要 regsvr32，也不改注册表：
+  1. 把下面的 <file> 和 <comInterfaceExternalProxyStub> 几段合并进宿主程序自己的清单
+     （宿主.exe.manifest，或嵌进 EXE 的 RT_MANIFEST 资源）。
+  2. 用激活上下文：程序里 CreateActCtxW 加载本文件（它必须和 DLL 放在同一目录），
+     ActivateActCtx 之后 CoCreateInstance；tests\python_smoke.py 是这种用法的例子。
+
+  GUID 与 TestBoxWindowCapture.idl 一致，改接口版本或新增接口时同步这里。
+-->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="TestBox.WindowCapture" version="1.0.0.0"/>
+
+  <file name="TestBox.WindowCapture.dll">
+    <comClass clsid="{6D42D85A-E5F4-4E54-A8B1-A0C3D37C705C}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" progid="TestBox.WindowCapture" threadingModel="both"/>
+    <typelib tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" version="1.0" helpdir=""/>
+  </file>
+
+  <!-- 接口派生自 IDispatch，跨单元调用时由 OLE Automation 的通用代理借助类型库生成代理。
+       WindowCapture 交出来的值对象（窗口、进程、目标、帧）也要能跨单元传递，所以五个接口都列出来。 -->
+  <comInterfaceExternalProxyStub name="IWindowCapture" iid="{C77E8C1D-24B9-48DB-A1F4-85A57819D362}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="IWindowInfo" iid="{58C6F79E-5D7F-4762-8822-703F5592EA6D}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="IProcessInfo" iid="{355B0B86-DBF0-44AC-B4AD-E2CBDE75E3EE}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="IWindowTarget" iid="{2E70AC40-F38D-42A3-A8C7-33A489FF74CF}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+  <comInterfaceExternalProxyStub name="ICapturedFrame" iid="{8B5133C0-FFB6-4CCC-A0D2-73A37E031D9C}" tlbid="{AB1B92D8-77F8-4E68-8B02-42B02C86C03D}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+</assembly>

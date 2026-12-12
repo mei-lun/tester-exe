@@ -399,6 +399,30 @@ SAFEARRAY* createStringArray(const std::vector<std::wstring>& items) {
     return array;
 }
 
+SAFEARRAY* createObjectArray(IDispatch* const* items, std::size_t count) {
+    SAFEARRAY* array = ::SafeArrayCreateVector(VT_VARIANT, 0, static_cast<ULONG>(count));
+    if (array == nullptr) {
+        return nullptr;
+    }
+    for (LONG index = 0; index < static_cast<LONG>(count); ++index) {
+        IDispatch* item = items[static_cast<std::size_t>(index)];
+        VARIANT element;
+        ::VariantInit(&element);
+        element.vt = VT_DISPATCH;
+        element.pdispVal = item;
+        // SAFEARRAY 的 VARIANT 数组里，元素按值传给 SafeArrayPutElement，数组自己会 AddRef。
+        const HRESULT put = item != nullptr ? ::SafeArrayPutElement(array, &index, &element) : E_POINTER;
+        if (item != nullptr) {
+            item->Release();
+        }
+        if (FAILED(put)) {
+            ::SafeArrayDestroy(array);
+            return nullptr;
+        }
+    }
+    return array;
+}
+
 SAFEARRAY* createLongArray(const std::int32_t* data, std::size_t count) {
     SAFEARRAY* array = ::SafeArrayCreateVector(VT_I4, 0, static_cast<ULONG>(count));
     if (array == nullptr) {
