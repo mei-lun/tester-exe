@@ -1,3 +1,0 @@
-# 第三方源码必须与上游逐字节一致，不做任何换行转换（见 bridge/third_party/MANIFEST.sha256）。
-bridge/third_party/** -text
-*.cmd text eol=crlf
