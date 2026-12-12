@@ -1,0 +1,150 @@
+// TestBox.InputController: interface of the mouse and keyboard simulation component.
+// build.cmd hands this file to MIDL, which generates the C++ header and the type library.
+// Keep this file pure ASCII: MIDL reads it in the machine's ANSI code page, and non-ASCII text
+// would make the type library differ between machines. See README.md for the interface reference.
+
+import "oaidl.idl";
+import "ocidl.idl";
+
+[
+    object,
+    uuid(5280FA2D-DB65-49E2-8110-DC65B087DD43),
+    dual,
+    nonextensible,
+    oleautomation,
+    pointer_default(unique)
+]
+interface IInputController : IDispatch
+{
+    // ---- Read-only state ----
+
+    [id(0x00000001), propget, helpstring("Component version, for example 0.1.0")]
+    HRESULT Version([out, retval] BSTR* value);
+    [id(0x00000002), propget, helpstring("Version of the key name table; bump it whenever a key name or code changes")]
+    HRESULT KeyTableVersion([out, retval] LONG* value);
+    [id(0x00000003), propget, helpstring("True from Arm() until Disarm(), Abort(), a failed action or Shutdown()")]
+    HRESULT Armed([out, retval] VARIANT_BOOL* value);
+    [id(0x00000004), propget, helpstring("True while the input backend can send input")]
+    HRESULT Connected([out, retval] VARIANT_BOOL* value);
+    [id(0x00000005), propget, helpstring("True after Shutdown(); the object no longer accepts actions")]
+    HRESULT ShuttingDown([out, retval] VARIANT_BOOL* value);
+    [id(0x00000006), propget, helpstring("False means a key or button may still be held down on the system")]
+    HRESULT ReleaseConfirmed([out, retval] VARIANT_BOOL* value);
+    [id(0x00000007), propget, helpstring("Canonical names of the keys currently held by this object")]
+    HRESULT HeldKeys([out, retval] SAFEARRAY(BSTR)* value);
+    [id(0x00000008), propget, helpstring("Names of the mouse buttons currently held by this object")]
+    HRESULT HeldButtons([out, retval] SAFEARRAY(BSTR)* value);
+    [id(0x00000009), propget, helpstring("The context string passed to Arm(), for logging")]
+    HRESULT ArmContext([out, retval] BSTR* value);
+    [id(0x0000000A), propget, helpstring("Text of the most recent backend failure; empty if there was none")]
+    HRESULT LastError([out, retval] BSTR* value);
+    [id(0x0000000B), propget, helpstring("How many holds the watchdog released after MaxHoldMs")]
+    HRESULT ExpiredHoldCount([out, retval] LONG* value);
+    [id(0x0000000C), propget, helpstring("Keys released by the most recent hold expiry")]
+    HRESULT LastExpiredKeys([out, retval] SAFEARRAY(BSTR)* value);
+    [id(0x0000000D), propget, helpstring("Mouse buttons released by the most recent hold expiry")]
+    HRESULT LastExpiredButtons([out, retval] SAFEARRAY(BSTR)* value);
+
+    [id(0x00000010), propget, helpstring("MoveRelative is available")]
+    HRESULT SupportsRelativeMove([out, retval] VARIANT_BOOL* value);
+    [id(0x00000011), propget, helpstring("MoveTo and ClickAt are available (they still need MoveToEnabled = True)")]
+    HRESULT SupportsAbsoluteMove([out, retval] VARIANT_BOOL* value);
+    [id(0x00000012), propget, helpstring("Scrolling is not implemented, so this is always False")]
+    HRESULT SupportsScroll([out, retval] VARIANT_BOOL* value);
+    [id(0x00000013), propget, helpstring("KeyDown and ButtonDown keep a key or button held until released")]
+    HRESULT SupportsKeyHold([out, retval] VARIANT_BOOL* value);
+    [id(0x00000014), propget, helpstring("KeyTap accepts modifier keys")]
+    HRESULT SupportsModifiers([out, retval] VARIANT_BOOL* value);
+
+    // ---- Settings: can only be changed while not armed ----
+
+    [id(0x00000020), propget, helpstring("Maximum number of characters per TypeText, 1..256 (default 128)")]
+    HRESULT MaxTextLength([out, retval] LONG* value);
+    [id(0x00000020), propput, helpstring("Maximum number of characters per TypeText, 1..256 (default 128)")]
+    HRESULT MaxTextLength([in] LONG value);
+    [id(0x00000021), propget, helpstring("Milliseconds a held key or button stays down before the watchdog releases it, 1..60000 (default 3000)")]
+    HRESULT MaxHoldMs([out, retval] LONG* value);
+    [id(0x00000021), propput, helpstring("Milliseconds a held key or button stays down before the watchdog releases it, 1..60000 (default 3000)")]
+    HRESULT MaxHoldMs([in] LONG value);
+    [id(0x00000022), propget, helpstring("Milliseconds between press and release of a click or key tap, 0..1000 (default 30)")]
+    HRESULT PressDelayMs([out, retval] LONG* value);
+    [id(0x00000022), propput, helpstring("Milliseconds between press and release of a click or key tap, 0..1000 (default 30)")]
+    HRESULT PressDelayMs([in] LONG value);
+    [id(0x00000023), propget, helpstring("Extra gap between characters typed by TypeText, 0..1000 (default 30)")]
+    HRESULT TypeCharDelayMs([out, retval] LONG* value);
+    [id(0x00000023), propput, helpstring("Extra gap between characters typed by TypeText, 0..1000 (default 30)")]
+    HRESULT TypeCharDelayMs([in] LONG value);
+    [id(0x00000024), propget, helpstring("Watchdog polling period while something is held, 1..1000 (default 10)")]
+    HRESULT WatchdogTickMs([out, retval] LONG* value);
+    [id(0x00000024), propput, helpstring("Watchdog polling period while something is held, 1..1000 (default 10)")]
+    HRESULT WatchdogTickMs([in] LONG value);
+    [id(0x00000025), propget, helpstring("Enables MoveTo and ClickAt. Off by default: verify absolute coordinates on the target machine first")]
+    HRESULT MoveToEnabled([out, retval] VARIANT_BOOL* value);
+    [id(0x00000025), propput, helpstring("Enables MoveTo and ClickAt. Off by default: verify absolute coordinates on the target machine first")]
+    HRESULT MoveToEnabled([in] VARIANT_BOOL value);
+
+    // ---- Control ----
+
+    [id(0x00000100), helpstring("Enables input. Input is rejected until this succeeds. context is stored in ArmContext for logging")]
+    HRESULT Arm([in, defaultvalue(L"")] BSTR context);
+    [id(0x00000101), helpstring("Rejects further actions and releases every key and button. Returns False if the release could not be confirmed")]
+    HRESULT Disarm([out, retval] VARIANT_BOOL* released);
+    [id(0x00000102), helpstring("Releases every key and button held by this object without disarming. Returns False if the release could not be confirmed")]
+    HRESULT ReleaseAll([out, retval] VARIANT_BOOL* released);
+    [id(0x00000103), helpstring("Stops accepting actions and interrupts a running TypeText at its next character. Call Arm() to continue")]
+    HRESULT Abort();
+    [id(0x00000104), helpstring("Releases everything and shuts the object down for good. Returns False if the release could not be confirmed")]
+    HRESULT Shutdown([out, retval] VARIANT_BOOL* released);
+
+    // ---- Mouse ----
+
+    [id(0x00000110), helpstring("Moves the cursor by dx, dy pixels, each in [-127, 127]. Pointer speed and acceleration apply")]
+    HRESULT MoveRelative([in] LONG dx, [in] LONG dy);
+    [id(0x00000111), helpstring("Moves the cursor to the virtual-desktop pixel (x, y). Needs MoveToEnabled")]
+    HRESULT MoveTo([in] LONG x, [in] LONG y);
+    [id(0x00000112), helpstring("Presses and releases a mouse button at the current cursor position: left, right or middle")]
+    HRESULT Click([in] BSTR button);
+    [id(0x00000113), helpstring("Moves to the virtual-desktop pixel (x, y), then clicks. Needs MoveToEnabled")]
+    HRESULT ClickAt([in] BSTR button, [in] LONG x, [in] LONG y);
+    [id(0x00000114), helpstring("Holds a mouse button down until ButtonUp or the MaxHoldMs expiry")]
+    HRESULT ButtonDown([in] BSTR button);
+    [id(0x00000115), helpstring("Releases a mouse button")]
+    HRESULT ButtonUp([in] BSTR button);
+
+    // ---- Keyboard ----
+
+    [id(0x00000120), helpstring("Presses and releases a key")]
+    HRESULT KeyTap([in] BSTR key);
+    // modifiers is declared as an array of VARIANT, not of BSTR: script hosts and late binding
+    // (pywin32) can only hand over VARIANT arrays, and the type library rejects the rest before the
+    // component is called. The vtable signature is the same either way.
+    [id(0x00000126), helpstring("Presses and releases a key with modifier keys held (left side unless the name says otherwise). modifiers is an array of key names")]
+    HRESULT KeyTapWith([in] BSTR key, [in] SAFEARRAY(VARIANT) modifiers);
+    [id(0x00000121), helpstring("Holds a key down until KeyUp or the MaxHoldMs expiry")]
+    HRESULT KeyDown([in] BSTR key);
+    [id(0x00000122), helpstring("Releases a key")]
+    HRESULT KeyUp([in] BSTR key);
+    [id(0x00000123), helpstring("Types text with the US keyboard layout: printable ASCII, newline and tab only. Returns the number of characters typed")]
+    HRESULT TypeText([in] BSTR text, [out, retval] LONG* typed);
+};
+
+[
+    uuid(26AF2512-D522-4521-B975-71F9462B7594),
+    version(1.0),
+    helpstring("TestBox Input Controller 1.0 Type Library")
+]
+library TestBoxInputLib
+{
+    importlib("stdole2.tlb");
+
+    interface IInputController;
+
+    [
+        uuid(545B62AE-5A1A-4387-9B7A-951740767E30),
+        helpstring("Simulates mouse and keyboard input through SendInput. Nothing is sent until Arm() is called")
+    ]
+    coclass InputController
+    {
+        [default] interface IInputController;
+    };
+};

@@ -1,0 +1,32 @@
+#include <windows.h>
+
+#include "resource.h"
+#include "version.h"
+
+// 语言设为中性：LoadTypeLib 不按语言查找类型库资源。
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
+
+IDR_TYPELIB TYPELIB "TestBoxInput.tlb"
+
+IDR_VERSION VERSIONINFO
+FILEVERSION TESTBOX_INPUT_VERSION_MAJOR, TESTBOX_INPUT_VERSION_MINOR, TESTBOX_INPUT_VERSION_PATCH, 0
+PRODUCTVERSION TESTBOX_INPUT_VERSION_MAJOR, TESTBOX_INPUT_VERSION_MINOR, TESTBOX_INPUT_VERSION_PATCH, 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        // 000004B0：Unicode，语言中性。
+        BLOCK "000004B0"
+        BEGIN
+            VALUE "FileDescription", "TestBox Input Controller\0"
+            VALUE "FileVersion", TESTBOX_INPUT_VERSION "\0"
+            VALUE "InternalName", "TestBox.InputController\0"
+            VALUE "ProductName", "TestBox\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0000, 1200
+    END
+END

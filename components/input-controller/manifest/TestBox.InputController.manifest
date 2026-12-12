@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  免注册（reg-free）使用 TestBox.InputController 时用的清单。
+
+  两种用法，都不需要 regsvr32，也不改注册表：
+  1. 把下面的 <file> 和 <comInterfaceExternalProxyStub> 两段合并进宿主程序自己的清单
+     （宿主.exe.manifest，或嵌进 EXE 的 RT_MANIFEST 资源）。
+  2. 用激活上下文：程序里 CreateActCtxW 加载本文件（它必须和 DLL 放在同一目录），
+     ActivateActCtx 之后 CoCreateInstance；tests\python_smoke.py 是这种用法的例子。
+
+  GUID 与 TestBoxInput.idl 一致，改接口版本或新增接口时同步这里。
+-->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="TestBox.InputController" version="1.0.0.0"/>
+
+  <file name="TestBox.InputController.dll">
+    <comClass clsid="{545B62AE-5A1A-4387-9B7A-951740767E30}" tlbid="{26AF2512-D522-4521-B975-71F9462B7594}" progid="TestBox.InputController" threadingModel="both"/>
+    <typelib tlbid="{26AF2512-D522-4521-B975-71F9462B7594}" version="1.0" helpdir=""/>
+  </file>
+
+  <!-- 接口派生自 IDispatch，跨单元调用时由 OLE Automation 的通用代理借助类型库生成代理。 -->
+  <comInterfaceExternalProxyStub name="IInputController" iid="{5280FA2D-DB65-49E2-8110-DC65B087DD43}" tlbid="{26AF2512-D522-4521-B975-71F9462B7594}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+</assembly>

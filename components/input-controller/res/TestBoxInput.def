@@ -1,0 +1,9 @@
+; TestBox.InputController.dll 的导出。只导出 COM 的五个入口，内部符号一律不导出。
+LIBRARY "TestBox.InputController"
+
+EXPORTS
+    DllGetClassObject     PRIVATE
+    DllCanUnloadNow       PRIVATE
+    DllRegisterServer     PRIVATE
+    DllUnregisterServer   PRIVATE
+    DllInstall            PRIVATE

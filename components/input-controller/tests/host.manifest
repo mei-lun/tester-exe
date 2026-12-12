@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- 测试宿主程序的清单：免注册激活同目录下的 TestBox.InputController.dll。内容与
+     manifest\TestBox.InputController.manifest 的 <file>、<comInterfaceExternalProxyStub> 两段一致。 -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity type="win32" name="TestBox.InputController.Tests" version="1.0.0.0"/>
+
+  <file name="TestBox.InputController.dll">
+    <comClass clsid="{545B62AE-5A1A-4387-9B7A-951740767E30}" tlbid="{26AF2512-D522-4521-B975-71F9462B7594}" progid="TestBox.InputController" threadingModel="both"/>
+    <typelib tlbid="{26AF2512-D522-4521-B975-71F9462B7594}" version="1.0" helpdir=""/>
+  </file>
+
+  <comInterfaceExternalProxyStub name="IInputController" iid="{5280FA2D-DB65-49E2-8110-DC65B087DD43}" tlbid="{26AF2512-D522-4521-B975-71F9462B7594}" proxyStubClsid32="{00020424-0000-0000-C000-000000000046}"/>
+</assembly>
