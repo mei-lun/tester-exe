@@ -5,3 +5,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# 工作台的运行期数据：配置、模板库、日志（和原来的截图模板识别一样不随程序发布）
+workbench/data/

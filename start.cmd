@@ -2,12 +2,13 @@
 rem TestBox launcher: double-click this file to open the workbench window.
 rem
 rem First run: builds the two COM components (nothing is registered), then creates a Python
-rem environment .venv next to this file and downloads pywin32 and Pillow into it (the
-rem internet is needed once for that). Later runs skip both. The window is started with
-rem pythonw.exe, so no console stays open.
+rem environment .venv next to this file and downloads the Python packages the workbench needs
+rem (pywin32, Pillow, numpy, opencv-python; the internet is needed once for that). Later runs
+rem skip both. The window is started with pythonw.exe, so no console stays open.
 rem
 rem Python is looked for in this order:
-rem   1. %TESTBOX_PYTHON%: an interpreter that already has Tkinter, pywin32 and Pillow.
+rem   1. %TESTBOX_PYTHON%: an interpreter that already has Tkinter, pywin32, Pillow, numpy
+rem      and opencv-python.
 rem   2. .venv\Scripts\python.exe next to this file.
 rem   3. The first interpreter on this machine that has Tkinter ("py -3", then each
 rem      python.exe on the PATH); .venv is created from it.
@@ -56,7 +57,7 @@ if defined TESTBOX_PYTHON goto python_env
 set "PYTHON=%VENV%\Scripts\python.exe"
 set "PYTHONW=%VENV%\Scripts\pythonw.exe"
 if not exist "%PYTHONW%" goto python_create
-"%PYTHON%" -c "import tkinter, pythoncom, PIL" >nul 2>&1
+"%PYTHON%" -c "import tkinter, pythoncom, PIL, numpy, cv2" >nul 2>&1
 if not errorlevel 1 goto python_ready
 echo [setup] the Python packages are missing from .venv, installing them
 call :packages
@@ -96,7 +97,7 @@ if not "%FAILED%"=="0" exit /b 1
 goto python_ready
 
 :packages
-echo [setup] downloading pywin32 and Pillow into .venv (the internet is needed for this once)
+echo [setup] downloading the Python packages into .venv, see workbench\requirements.txt
 "%PYTHON%" -m pip install --disable-pip-version-check -r "%~dp0workbench\requirements.txt"
 if errorlevel 1 goto packages_failed
 exit /b 0
@@ -110,7 +111,7 @@ exit /b 1
 :python_none
 echo [error] no Python with Tkinter was found. Install Python 3 from python.org (keep
 echo        "tcl/tk and IDLE" ticked), or set TESTBOX_PYTHON to an interpreter that
-echo        already has Tkinter, pywin32 and Pillow.
+echo        already has Tkinter, pywin32, Pillow, numpy and opencv-python.
 set "FAILED=1"
 exit /b 1
 

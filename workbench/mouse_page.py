@@ -1,13 +1,19 @@
-"""第二页：鼠标控制。输入坐标，用 TestBox.InputController 模拟鼠标。"""
+"""第二页：鼠标控制。输入坐标，用 TestBox.InputController 模拟鼠标。
+
+目标窗口就是第一页“窗口获取”里选中的那个；相对坐标按第一页截到的画面计算。
+"""
 
 from __future__ import annotations
 
+import logging
 import tkinter as tk
 from tkinter import ttk
 
 import comhost
 from coordinates import parse_coordinate
 import win32util
+
+logger = logging.getLogger("screenshot_recognition.mouse_page")  # 挂在引擎的日志器下面：级别跟着“日志”框走
 
 # (下拉框里显示的名字, 说明)
 COORDINATE_SYSTEMS = (
@@ -170,18 +176,18 @@ class MousePage(ttk.Frame):
             self.app.fail(str(error))
             return
         self._fill(x, y)
-        self.app.log("取当前鼠标位置：屏幕 (%d, %d)" % (screen_x, screen_y))
+        logger.info("取当前鼠标位置：屏幕 (%d, %d)", screen_x, screen_y)
 
     def target_changed(self) -> None:
         self._update_labels()
 
     def _update_labels(self) -> None:
-        target = self.app.target
-        if target is None:
+        selected = self.app.capture_page.selected
+        if selected is None:
             self.target_label.configure(text="还没有选择（在“窗口获取”页里选）", foreground=HINT_COLOR)
         else:
             self.target_label.configure(
-                text="%s（句柄 %d）" % (target["title"] or "(无标题)", target["handle"]), foreground=self.app.text_color
+                text="%s（句柄 %d）" % (selected.display_title, selected.hwnd), foreground=self.app.text_color
             )
         try:
             screen_x, screen_y = self.screen_point()
@@ -233,7 +239,7 @@ class MousePage(ttk.Frame):
             return False
         self._armed = True
         self._update_controls()
-        self.app.log("模拟输入已启用：下面的按钮会真的操作鼠标。")
+        logger.info("模拟输入已启用：下面的按钮会真的操作鼠标。")
         return True
 
     def disarm(self) -> bool:
@@ -249,7 +255,7 @@ class MousePage(ttk.Frame):
         if released is False:
             self.app.fail("模拟输入已停用，但组件无法确认鼠标键和按键都已经松开。")
             return False
-        self.app.log("模拟输入已停用。")
+        logger.info("模拟输入已停用。")
         return True
 
     def _sync_armed(self) -> None:
@@ -311,7 +317,7 @@ class MousePage(ttk.Frame):
             self.app.fail(error.text)
             self._sync_armed()
             return
-        self.app.log("%s%s：%s" % (name, "" if name == "移动到" else "（%s）" % button, where))
+        logger.info("%s%s：%s", name, "" if name == "移动到" else "（%s）" % button, where)
 
     def move_to(self) -> None:
         self._perform("移动到", lambda x, y: self.app.com_call_input("移动鼠标", self.app.controller.MoveTo, x, y), True)
@@ -340,7 +346,7 @@ class MousePage(ttk.Frame):
         if released is False:
             self.app.fail("组件无法确认鼠标键和按键都已经松开。")
         else:
-            self.app.log("全部松开：完成")
+            logger.info("全部松开：完成")
 
     # ---- 界面状态 ----
 

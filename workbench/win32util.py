@@ -167,6 +167,36 @@ def foreground_window() -> int:
     return _user32.GetForegroundWindow() or 0
 
 
+def is_window(hwnd: int) -> bool:
+    """这个句柄现在是不是一个窗口。"""
+    _user32.IsWindow.argtypes = (wintypes.HWND,)
+    _user32.IsWindow.restype = wintypes.BOOL
+    return bool(_user32.IsWindow(hwnd))
+
+
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+ERROR_ACCESS_DENIED = 5
+STILL_ACTIVE = 259
+
+
+def process_exists(pid: int) -> bool:
+    """进程是否还在运行。系统不让打开它（权限更高）时也算还在。"""
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+    kernel32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return ctypes.get_last_error() == ERROR_ACCESS_DENIED
+    try:
+        code = wintypes.DWORD()
+        return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == STILL_ACTIVE
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 def active_window() -> int:
     """本线程的活动窗口；本线程没有窗口是活动窗口时为 0。"""
     _user32.GetActiveWindow.restype = wintypes.HWND
