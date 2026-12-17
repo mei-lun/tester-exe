@@ -115,6 +115,30 @@ class MousePage(ttk.Frame):
             self.action_buttons[name] = button
         self.release_button = ttk.Button(action, text="全部松开", command=self.release_all)
         self.release_button.grid(row=0, column=column, sticky="w", padx=(18, 0))
+        keyboard = ttk.LabelFrame(self, text="键盘", padding=(8, 4))
+        keyboard.grid(row=3, column=0, sticky="ew", pady=(6, 0))
+        ttk.Label(keyboard, text="按键名").grid(row=0, column=0, sticky="w")
+        self.key_entry = ttk.Entry(keyboard, width=14)
+        self.key_entry.insert(0, "ENTER")
+        self.key_entry.grid(row=0, column=1, sticky="w", padx=(6, 10))
+        self.modifier_vars = {name: tk.BooleanVar(value=False) for name in ("ctrl", "shift", "alt", "win")}
+        ttk.Label(keyboard, text="组合键").grid(row=0, column=2, sticky="w")
+        for column, (name, label) in enumerate((("ctrl", "Ctrl"), ("shift", "Shift"), ("alt", "Alt"), ("win", "Win")), start=3):
+            ttk.Checkbutton(keyboard, text=label, variable=self.modifier_vars[name]).grid(row=0, column=column, sticky="w", padx=(6, 0))
+        self.key_tap_button = ttk.Button(keyboard, text="敲一下", command=self.key_tap)
+        self.key_tap_button.grid(row=0, column=7, sticky="w", padx=(12, 4))
+        self.key_down_button = ttk.Button(keyboard, text="按住", command=self.key_down)
+        self.key_down_button.grid(row=0, column=8, sticky="w", padx=4)
+        self.key_up_button = ttk.Button(keyboard, text="松开按键", command=self.key_up)
+        self.key_up_button.grid(row=0, column=9, sticky="w", padx=4)
+        ttk.Label(keyboard, text="文本").grid(row=1, column=0, sticky="w", pady=(6, 0))
+        self.text_entry = ttk.Entry(keyboard, width=48)
+        self.text_entry.grid(row=1, column=1, columnspan=5, sticky="ew", padx=(6, 10), pady=(6, 0))
+        self.type_text_button = ttk.Button(keyboard, text="输入文本", command=self.type_text)
+        self.type_text_button.grid(row=1, column=7, sticky="w", padx=(12, 4), pady=(6, 0))
+        ttk.Label(keyboard, text="按键名见组件说明；文本最多 128 个 ASCII 字符，按 US 键盘布局发送。", foreground=HINT_COLOR).grid(
+            row=2, column=0, columnspan=10, sticky="w", pady=(6, 0)
+        )
         ttk.Label(
             action,
             text="移动到、单击用上面的坐标；按下、松开在鼠标当前位置进行。按住超过 3 秒会被看门狗自动松开。",
@@ -334,6 +358,85 @@ class MousePage(ttk.Frame):
     def button_up(self) -> None:
         self._perform("松开", lambda: self.app.com_call_input("松开鼠标键", self.app.controller.ButtonUp, self._button.get()), False)
 
+    def _key_name(self) -> str:
+        key = self.key_entry.get().strip()
+        if not key:
+            raise ValueError("请填写按键名，例如 A、ENTER、SPACE 或 F1。")
+        return key.upper()
+
+    def _modifiers(self) -> tuple[str, ...]:
+        return tuple(name for name in ("ctrl", "shift", "alt", "win") if self.modifier_vars[name].get())
+
+    def _focus_keyboard_target(self) -> None:
+        self.app.validate_target()
+        selected = self.app.capture_page.selected
+        if not win32util.activate_window(selected.hwnd):
+            raise ValueError("无法激活第一页选中的目标窗口，请检查窗口状态和权限。")
+
+    def key_tap(self) -> None:
+        if not self._ensure_armed():
+            return
+        try:
+            key, modifiers = self._key_name(), self._modifiers()
+            self._focus_keyboard_target()
+            self.app.com_call_input("敲击按键", self.app.controller.KeyTapWith, key, modifiers)
+        except ValueError as error:
+            self.app.fail(str(error))
+            return
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            self._sync_armed()
+            return
+        logger.info("敲击按键 %s", "+".join((*modifiers, key)))
+
+    def key_down(self) -> None:
+        if not self._ensure_armed():
+            return
+        try:
+            key = self._key_name()
+            self._focus_keyboard_target()
+            self.app.com_call_input("按住按键", self.app.controller.KeyDown, key)
+        except ValueError as error:
+            self.app.fail(str(error))
+            return
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            self._sync_armed()
+            return
+        logger.info("按住按键 %s", key)
+
+    def key_up(self) -> None:
+        if not self._ensure_armed():
+            return
+        try:
+            key = self._key_name()
+            self._focus_keyboard_target()
+            self.app.com_call_input("松开按键", self.app.controller.KeyUp, key)
+        except ValueError as error:
+            self.app.fail(str(error))
+            return
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            self._sync_armed()
+            return
+        logger.info("松开按键 %s", key)
+
+    def type_text(self) -> None:
+        if not self._ensure_armed():
+            return
+        text = self.text_entry.get()
+        try:
+            self._focus_keyboard_target()
+            typed = self.app.com_call_input("输入文本", self.app.controller.TypeText, text)
+        except comhost.ComponentError as error:
+            self.app.fail(error.text)
+            self._sync_armed()
+            return
+        except ValueError as error:
+            self.app.fail(str(error))
+            return
+        logger.info("输入文本 %d 个字符", typed)
+
     def release_all(self) -> None:
         if not self._ensure_armed():
             return
@@ -355,6 +458,8 @@ class MousePage(ttk.Frame):
         for button in self.action_buttons.values():
             button.configure(state=state)
         self.release_button.configure(state=state)
+        for button in (self.key_tap_button, self.key_down_button, self.key_up_button, self.type_text_button):
+            button.configure(state=state)
         self.arm_button.configure(text="停用模拟输入" if self._armed else "启用模拟输入")
         if self._armed:
             text, color = "● 已启用：下面的按钮会真的操作桌面上的鼠标。", ARMED_COLOR

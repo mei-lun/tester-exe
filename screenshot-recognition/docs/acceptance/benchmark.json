@@ -1,0 +1,213 @@
+{
+  "platform": "Windows 11 build 10.0.26300",
+  "python": "3.14.6",
+  "opencv": "5.1.0",
+  "numpy": "2.5.5",
+  "cpu_count": 16,
+  "preserve_color": true,
+  "masked": false,
+  "repeat": 5,
+  "recognition": [
+    {
+      "size": "640x360",
+      "templates": 1,
+      "mean_ms": 5.583679990377277,
+      "min_ms": 5.39310000021942,
+      "max_ms": 5.662399984430522,
+      "per_template_ms": 5.583679990377277,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "640x360",
+      "templates": 2,
+      "mean_ms": 11.064100003568456,
+      "min_ms": 10.816099995281547,
+      "max_ms": 11.269199982052669,
+      "per_template_ms": 5.532050001784228,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "640x360",
+      "templates": 4,
+      "mean_ms": 22.378940001362935,
+      "min_ms": 21.698600001400337,
+      "max_ms": 23.355199984507635,
+      "per_template_ms": 5.594735000340734,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "640x360",
+      "templates": 8,
+      "mean_ms": 44.73005999461748,
+      "min_ms": 44.34999998193234,
+      "max_ms": 45.22430000361055,
+      "per_template_ms": 5.591257499327185,
+      "expected_detections": 2,
+      "detections": 2
+    },
+    {
+      "size": "640x360",
+      "templates": 16,
+      "mean_ms": 92.10609999136068,
+      "min_ms": 89.50249999179505,
+      "max_ms": 95.3410999791231,
+      "per_template_ms": 5.7566312494600425,
+      "expected_detections": 4,
+      "detections": 5
+    },
+    {
+      "size": "960x540",
+      "templates": 1,
+      "mean_ms": 14.513060002354905,
+      "min_ms": 11.958399991272017,
+      "max_ms": 16.218200005823746,
+      "per_template_ms": 14.513060002354905,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "960x540",
+      "templates": 2,
+      "mean_ms": 28.743979998398572,
+      "min_ms": 24.472100019920617,
+      "max_ms": 31.89749998273328,
+      "per_template_ms": 14.371989999199286,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "960x540",
+      "templates": 4,
+      "mean_ms": 48.0972999939695,
+      "min_ms": 45.819299994036555,
+      "max_ms": 49.985699995886534,
+      "per_template_ms": 12.024324998492375,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "960x540",
+      "templates": 8,
+      "mean_ms": 92.81634000362828,
+      "min_ms": 88.33640001830645,
+      "max_ms": 95.4988999874331,
+      "per_template_ms": 11.602042500453535,
+      "expected_detections": 2,
+      "detections": 2
+    },
+    {
+      "size": "960x540",
+      "templates": 16,
+      "mean_ms": 194.69572000089101,
+      "min_ms": 183.11440001707524,
+      "max_ms": 224.60449999198318,
+      "per_template_ms": 12.168482500055688,
+      "expected_detections": 4,
+      "detections": 4
+    },
+    {
+      "size": "1280x720",
+      "templates": 1,
+      "mean_ms": 21.384119999129325,
+      "min_ms": 19.5780000067316,
+      "max_ms": 26.304099999833852,
+      "per_template_ms": 21.384119999129325,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "1280x720",
+      "templates": 2,
+      "mean_ms": 42.87495999597013,
+      "min_ms": 40.73919999063946,
+      "max_ms": 46.18440000922419,
+      "per_template_ms": 21.437479997985065,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "1280x720",
+      "templates": 4,
+      "mean_ms": 96.21142000542022,
+      "min_ms": 89.64770002057776,
+      "max_ms": 104.49429997242987,
+      "per_template_ms": 24.052855001355056,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "1280x720",
+      "templates": 8,
+      "mean_ms": 163.1320999993477,
+      "min_ms": 159.99539999756962,
+      "max_ms": 166.79909999947995,
+      "per_template_ms": 20.391512499918463,
+      "expected_detections": 2,
+      "detections": 2
+    },
+    {
+      "size": "1280x720",
+      "templates": 16,
+      "mean_ms": 312.66843999619596,
+      "min_ms": 310.73599998489954,
+      "max_ms": 315.21989998873323,
+      "per_template_ms": 19.541777499762247,
+      "expected_detections": 4,
+      "detections": 5
+    },
+    {
+      "size": "1920x1080",
+      "templates": 1,
+      "mean_ms": 45.119959994917735,
+      "min_ms": 42.05059999367222,
+      "max_ms": 50.79989999649115,
+      "per_template_ms": 45.119959994917735,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "1920x1080",
+      "templates": 2,
+      "mean_ms": 88.14850000781007,
+      "min_ms": 86.34780001011677,
+      "max_ms": 89.62830001837574,
+      "per_template_ms": 44.074250003905036,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "1920x1080",
+      "templates": 4,
+      "mean_ms": 174.30456000147387,
+      "min_ms": 173.027800017735,
+      "max_ms": 176.01840000133961,
+      "per_template_ms": 43.57614000036847,
+      "expected_detections": 1,
+      "detections": 1
+    },
+    {
+      "size": "1920x1080",
+      "templates": 8,
+      "mean_ms": 346.29126000218093,
+      "min_ms": 344.21260000090115,
+      "max_ms": 348.2306999794673,
+      "per_template_ms": 43.28640750027262,
+      "expected_detections": 2,
+      "detections": 2
+    },
+    {
+      "size": "1920x1080",
+      "templates": 16,
+      "mean_ms": 688.0923000047915,
+      "min_ms": 680.9532000042964,
+      "max_ms": 692.6789999997709,
+      "per_template_ms": 43.00576875029947,
+      "expected_detections": 4,
+      "detections": 4
+    }
+  ],
+  "capture": []
+}

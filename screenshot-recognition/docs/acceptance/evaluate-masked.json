@@ -1,0 +1,207 @@
+{
+  "frames": 200,
+  "threshold": 0.86,
+  "iou_threshold": 0.5,
+  "categories": {
+    "cancel_button": {
+      "templates": 1,
+      "truth": 172,
+      "tp": 172,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp_score_min": 0.975406289100647,
+      "tp_score_mean": 0.976755288451217,
+      "fp_score_max": null,
+      "positive_min_best": 0.975406289100647,
+      "negative_max_best": 0.539096474647522
+    },
+    "confirm_button": {
+      "templates": 1,
+      "truth": 138,
+      "tp": 138,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp_score_min": 0.9721159338951111,
+      "tp_score_mean": 0.9732792813708817,
+      "fp_score_max": null,
+      "positive_min_best": 0.9721159338951111,
+      "negative_max_best": 0.6229432225227356
+    },
+    "enemy": {
+      "templates": 2,
+      "truth": 516,
+      "tp": 513,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.9941860465116279,
+      "tp_score_min": 0.94413822889328,
+      "tp_score_mean": 0.9584440838756152,
+      "fp_score_max": null,
+      "positive_min_best": 0.9626988768577576,
+      "negative_max_best": 0.5125436782836914
+    },
+    "hero": {
+      "templates": 1,
+      "truth": 172,
+      "tp": 172,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp_score_min": 0.9730542898178101,
+      "tp_score_mean": 0.9738909501669019,
+      "fp_score_max": null,
+      "positive_min_best": 0.9730542898178101,
+      "negative_max_best": 0.4228290319442749
+    },
+    "item": {
+      "templates": 1,
+      "truth": 172,
+      "tp": 172,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp_score_min": 0.9704318046569824,
+      "tp_score_mean": 0.9746931767047837,
+      "fp_score_max": null,
+      "positive_min_best": 0.9704318046569824,
+      "negative_max_best": 0.5661319494247437
+    },
+    "portal": {
+      "templates": 1,
+      "truth": 172,
+      "tp": 172,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "tp_score_min": 0.9144638776779175,
+      "tp_score_mean": 0.9192101172236509,
+      "fp_score_max": null,
+      "positive_min_best": 0.9144638776779175,
+      "negative_max_best": 0.1958664506673813
+    }
+  },
+  "latency_ms": {
+    "mean": 179.7607459995197,
+    "median": 178.9658499910729,
+    "p95": 188.69807000592118,
+    "max": 195.8497999876272
+  },
+  "empty_frames": 28,
+  "empty_frames_with_detections": 0,
+  "visual_frames_saved": 0,
+  "sweep": [
+    {
+      "threshold": 0.7,
+      "tp": 203,
+      "fp": 0,
+      "fn": 0,
+      "errors": 0
+    },
+    {
+      "threshold": 0.72,
+      "tp": 202,
+      "fp": 0,
+      "fn": 1,
+      "errors": 1
+    },
+    {
+      "threshold": 0.74,
+      "tp": 202,
+      "fp": 0,
+      "fn": 1,
+      "errors": 1
+    },
+    {
+      "threshold": 0.76,
+      "tp": 202,
+      "fp": 0,
+      "fn": 1,
+      "errors": 1
+    },
+    {
+      "threshold": 0.78,
+      "tp": 202,
+      "fp": 0,
+      "fn": 1,
+      "errors": 1
+    },
+    {
+      "threshold": 0.8,
+      "tp": 201,
+      "fp": 0,
+      "fn": 2,
+      "errors": 2
+    },
+    {
+      "threshold": 0.82,
+      "tp": 201,
+      "fp": 0,
+      "fn": 2,
+      "errors": 2
+    },
+    {
+      "threshold": 0.84,
+      "tp": 201,
+      "fp": 0,
+      "fn": 2,
+      "errors": 2
+    },
+    {
+      "threshold": 0.86,
+      "tp": 201,
+      "fp": 0,
+      "fn": 2,
+      "errors": 2
+    },
+    {
+      "threshold": 0.88,
+      "tp": 201,
+      "fp": 0,
+      "fn": 2,
+      "errors": 2
+    },
+    {
+      "threshold": 0.9,
+      "tp": 201,
+      "fp": 0,
+      "fn": 2,
+      "errors": 2
+    },
+    {
+      "threshold": 0.92,
+      "tp": 188,
+      "fp": 0,
+      "fn": 15,
+      "errors": 15
+    },
+    {
+      "threshold": 0.94,
+      "tp": 175,
+      "fp": 0,
+      "fn": 28,
+      "errors": 28
+    },
+    {
+      "threshold": 0.96,
+      "tp": 151,
+      "fp": 0,
+      "fn": 52,
+      "errors": 52
+    },
+    {
+      "threshold": 0.98,
+      "tp": 0,
+      "fp": 0,
+      "fn": 203,
+      "errors": 203
+    }
+  ]
+}
