@@ -121,9 +121,9 @@ class MousePage(ttk.Frame):
         self.key_entry = ttk.Entry(keyboard, width=14)
         self.key_entry.insert(0, "ENTER")
         self.key_entry.grid(row=0, column=1, sticky="w", padx=(6, 10))
-        self.modifier_vars = {name: tk.BooleanVar(value=False) for name in ("ctrl", "shift", "alt", "win")}
+        self.modifier_vars = {name: tk.BooleanVar(value=False) for name in ("ctrl", "shift", "alt", "meta")}
         ttk.Label(keyboard, text="组合键").grid(row=0, column=2, sticky="w")
-        for column, (name, label) in enumerate((("ctrl", "Ctrl"), ("shift", "Shift"), ("alt", "Alt"), ("win", "Win")), start=3):
+        for column, (name, label) in enumerate((("ctrl", "Ctrl"), ("shift", "Shift"), ("alt", "Alt"), ("meta", "Win")), start=3):
             ttk.Checkbutton(keyboard, text=label, variable=self.modifier_vars[name]).grid(row=0, column=column, sticky="w", padx=(6, 0))
         self.key_tap_button = ttk.Button(keyboard, text="敲一下", command=self.key_tap)
         self.key_tap_button.grid(row=0, column=7, sticky="w", padx=(12, 4))
@@ -267,6 +267,8 @@ class MousePage(ttk.Frame):
         return True
 
     def disarm(self) -> bool:
+        if getattr(self.app, "state_page", None) is not None and self.app.state_page.owns_input:
+            self.app.state_page.stop()
         self._armed = False
         self._update_controls()
         if self.app.controller is None:
@@ -295,6 +297,9 @@ class MousePage(ttk.Frame):
 
     def _ensure_armed(self) -> bool:
         """每次动作前问组件一次；没有启用就说明原因，不发任何东西。"""
+        if getattr(self.app, "state_page", None) is not None and self.app.state_page.owns_input:
+            self.app.fail("请先停止状态机，再手动发送输入")
+            return False
         if self.app.controller is None:
             self.app.fail("输入模拟组件不可用，见日志。")
             return False
@@ -365,7 +370,7 @@ class MousePage(ttk.Frame):
         return key.upper()
 
     def _modifiers(self) -> tuple[str, ...]:
-        return tuple(name for name in ("ctrl", "shift", "alt", "win") if self.modifier_vars[name].get())
+        return tuple(name for name, selected in self.modifier_vars.items() if selected.get())
 
     def _focus_keyboard_target(self) -> None:
         self.app.validate_target()

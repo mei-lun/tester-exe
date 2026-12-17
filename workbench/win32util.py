@@ -20,6 +20,7 @@ _user32.IsWindow.argtypes = (wintypes.HWND,)
 _user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
 _user32.SetForegroundWindow.restype = wintypes.BOOL
 _user32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+_user32.IsIconic.argtypes = (wintypes.HWND,)
 
 # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 是指针宽度的句柄，不是整数 -4：
 # 64 位进程里按整数传会被截断。
@@ -227,8 +228,9 @@ def activate_window(hwnd: int) -> bool:
     """Restore and activate a target window before sending foreground keyboard input."""
     if not hwnd or not _user32.IsWindow(hwnd):
         return False
-    _user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-    return bool(_user32.SetForegroundWindow(hwnd))
+    if _user32.IsIconic(hwnd):
+        _user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    return foreground_window() == hwnd or bool(_user32.SetForegroundWindow(hwnd))
 
 
 WH_CBT = 5

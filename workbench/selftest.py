@@ -297,7 +297,8 @@ def show_invisible(app, checks: Checks) -> None:
     checks.check(win32util.active_window() != hwnd, "界面没有成为活动窗口")
     checks.check(win32util.focus_window() == 0, "本线程没有拿到键盘焦点")
     checks.equal(app.tabs.index(app.tabs.select()), 0, "启动时停在第一页“窗口获取”")
-    checks.equal((app.tabs.tab(0, "text").strip(), app.tabs.tab(1, "text").strip()), ("窗口获取", "鼠标控制"), "两个分页的名字")
+    checks.equal(tuple(app.tabs.tab(index, "text").strip() for index in app.tabs.tabs()),
+                 ("窗口获取", "鼠标控制", "状态机", "技能配置"), "四个分页的名字")
 
 
 def check_capture_page(checks: Checks, app, smoke, window, dialogs: list[str]) -> None:
@@ -333,7 +334,7 @@ def check_capture_page(checks: Checks, app, smoke, window, dialogs: list[str]) -
     checks.equal(tuple(page.metrics), METRIC_KEYS, "运行指标一共 16 项")
     checks.equal((text(page.metrics["状态"]), text(page.metrics["模板"]), text(page.metrics["帧序号"]), text(page.metrics["采集耗时"])), ("已停止", "0", "-", "-"), "指标的初始值")
     columns = tuple(page.results_tree.cget("columns"))
-    checks.equal(tuple(page.results_tree.heading(name)["text"] for name in columns), ("类别", "相似度", "框 x, y, 宽x高", "中心点", "模板"), "检测结果表的列")
+    checks.equal(tuple(page.results_tree.heading(name)["text"] for name in columns), ("类别", "相似度", "框 x, y, 宽x高", "中心点", "模板 / 文字"), "检测结果表的列")
     toolbar = page.view_label.master
     checks.equal(
         tuple(text(button) for button in toolbar.winfo_children() if isinstance(button, ttk.Button)),

@@ -45,6 +45,8 @@ from screenshot_recognition.process_picker import (
 )
 from screenshot_recognition.service import RecognitionService, ServiceError, State, WindowLostEvent
 from screenshot_recognition.template_store import TemplateStore
+from screenshot_recognition.text_annotation import TextAnnotation
+from screenshot_recognition.text_recognition import TextRecognizer, TextRuleStore, TextScope, installed_languages
 from screenshot_recognition.window_capture import AREAS, BACKENDS, SUPPORTED_AREAS, capture, capture_rect
 
 logger = logging.getLogger("screenshot_recognition.capture_page")  # 挂在引擎的日志器下面：级别跟着“日志”框走
@@ -225,7 +227,12 @@ class CapturePage(ttk.Frame):
         self.config = config
         self.config_path = Path(config_path)
         self.store = TemplateStore(config.templates_dir)
+        self.text_store = TextRuleStore(Path(config.storage.root) / "text_annotations.json")
+        self._preview_snapshot = None
+        self._text_window = None
         self.service = RecognitionService(config, self.store, on_config_changed=self._save_config)
+        self.automation_result = (None, False)
+        self._automation_error_at = float("-inf")
         self.selected: WindowInfo | None = None
 
         self._processes: list[tuple[int, str, int]] = []
@@ -297,6 +304,8 @@ class CapturePage(ttk.Frame):
         self.preview_button.pack(side="left", padx=(0, 6))
         self.annotate_button = ttk.Button(row, text="捕获并标注…", command=self.capture_and_annotate)
         self.annotate_button.pack(side="left", padx=(0, 6))
+        self.text_button = ttk.Button(row, text="文字标注…", command=self.annotate_text, state="disabled")
+        self.text_button.pack(side="left", padx=(0, 6))
         self._sync_areas()
 
         paned = ttk.PanedWindow(self, orient="horizontal")
@@ -327,7 +336,7 @@ class CapturePage(ttk.Frame):
         self.results_tree = ttk.Treeview(right, columns=result_columns, show="headings", height=5)
         for name, text, width, stretch in (
             ("category", "类别", 180, False), ("score", "相似度", 64, False), ("bbox", "框 x, y, 宽x高", 148, False),
-            ("center", "中心点", 90, False), ("template", "模板", 96, True),
+            ("center", "中心点", 90, False), ("template", "模板 / 文字", 96, True),
         ):
             self.results_tree.heading(name, text=text)
             self.results_tree.column(name, width=width, anchor="w", minwidth=width, stretch=stretch)
@@ -572,13 +581,14 @@ class CapturePage(ttk.Frame):
 
     # ---------- 捕获 ----------
 
-    def _capture_now(self, info: WindowInfo, on_done: Callable[..., None]) -> None:
+    def _capture_now(self, info: WindowInfo, on_done: Callable[..., None], *, transform=None) -> None:
         """在后台线程用当前后端截一帧；截图调用不放在界面线程。"""
         backend, area = self.backend, self.area
         full_content = self.config.capture.print_window_full_content
 
         def work():
-            return capture(info.hwnd, backend, area, expected_pid=info.pid, full_content=full_content)
+            image = capture(info.hwnd, backend, area, expected_pid=info.pid, full_content=full_content)
+            return transform(image) if transform is not None else image
 
         self._worker.run(work, on_done, self._show_async_error)
 
@@ -590,10 +600,30 @@ class CapturePage(ttk.Frame):
         self._preview_busy = True
         self._update_controls()
         self.app.set_banner(f"正在用 {self.backend_box.get()}/{self.area_box.get()} 捕获预览…", "info")
-        self._capture_now(info, lambda image: self._show_preview(image, info))
+        scope = self._text_scope(info)
+
+        def inspect(image):
+            try:
+                rules = self._text_rules(scope)
+                reads, detections = TextRecognizer(rules).detect(image) if rules and not is_blank(image) else ((), ())
+                return image, reads, detections, None
+            except Exception as error:
+                return image, (), (), str(error)
+
+        def display(outcome):
+            if self.selected != info or self._text_scope(info) != scope:
+                self._preview_busy = False
+                self._update_controls()
+                return
+            image, reads, detections, error = outcome
+            self._show_preview(image, info)
+            self._render_text(reads, error, detections, preview=True)
+
+        self._capture_now(info, display, transform=inspect)
 
     def _show_preview(self, image, info: WindowInfo) -> None:
         self._preview_busy = False
+        self._preview_snapshot = image, info.hwnd, self._text_scope(info)
         self.canvas.set_image(image)
         height, width = image.shape[:2]
         left, top, right, bottom = capture_rect(info.hwnd, self.area)
@@ -614,6 +644,47 @@ class CapturePage(ttk.Frame):
         else:
             self.app.set_banner(f"捕获成功: {width}x{height}（{self.backend_box.get()}/{self.area_box.get()}）", "info")
         self._update_controls()
+
+    def _text_scope(self, info: WindowInfo) -> TextScope:
+        # 进程退出时仍可核对快照；不使用可变的窗口标题作为标注键。
+        process = get_process_name(info.pid) or f"pid-{info.pid}"
+        return TextScope(_process_key(process), self.area, self.backend)
+
+    def _text_rules(self, scope):
+        return tuple(rule for rule in self.text_store.load() if rule.scope == scope)
+
+    def text_categories(self):
+        info = self.selected
+        if info is None:
+            return {}
+        result, _ = self.automation_result
+        size = result.image_size if result is not None and self.service.state is State.RUNNING else None
+        return {rule.id: rule.label for rule in self._text_rules(self._text_scope(info))
+                if rule.expected and (size is None or rule.size == size)}
+
+    def annotate_text(self) -> None:
+        if self.service.state is not State.STOPPED:
+            self.app.set_banner("请先停止识别，再编辑文字标注。", "warning")
+            return
+        info = self._require_selection()
+        if info is None:
+            return
+        snapshot = self._preview_snapshot
+        scope = self._text_scope(info)
+        if snapshot is None or snapshot[1:] != (info.hwnd, scope):
+            self.app.set_banner("请先用当前窗口和捕获设置执行“预览捕获”。", "warning")
+            return
+        if self._text_window is not None and self._text_window.winfo_exists():
+            self._text_window.destroy()
+        self._text_window = TextAnnotation(self._toplevel(), snapshot[0], scope, self.text_store, self._worker)
+
+    def _prepare_text_recognizer(self, info):
+        rules = self._text_rules(self._text_scope(info))
+        if rules:
+            missing = {rule.language for rule in rules} - set(installed_languages())
+            if missing:
+                raise ValueError("Windows 未安装这些 OCR 识别语言：" + "、".join(sorted(missing)))
+        self.service.text_recognizer = TextRecognizer(rules) if rules else None
 
     def capture_and_annotate(self) -> None:
         """截一帧并打开标注界面，用于首次建立模板。"""
@@ -649,9 +720,12 @@ class CapturePage(ttk.Frame):
             return
         try:
             target = window_target(info.hwnd, info.pid)
+            self._prepare_text_recognizer(info)
         except Exception as exc:  # noqa: BLE001
             self.app.set_banner(f"无法使用该窗口: {exc}", "error")
             return
+        if self._text_window is not None and self._text_window.winfo_exists():
+            self._text_window.destroy()
         if self.service.state is State.WINDOW_LOST:
             try:
                 self.service.attach_window(target)
@@ -662,7 +736,7 @@ class CapturePage(ttk.Frame):
             self._remember_target(info)
             return
         library = self.store.load(default_threshold=self.config.recognition.default_threshold)
-        if not library.templates:
+        if not library.templates and self.service.text_recognizer is None:
             details = "\n".join(str(problem) for problem in library.problems[:8])
             messagebox.showwarning(
                 "没有可用的模板",
@@ -690,6 +764,7 @@ class CapturePage(ttk.Frame):
         self._update_controls()
 
     def stop(self) -> None:
+        self.automation_result = (None, False)
         stuck = self.service.stop()
         self.app.set_banner("识别已停止", "info")
         self._update_controls()
@@ -730,6 +805,10 @@ class CapturePage(ttk.Frame):
             widget.configure(state=locked)
         # 截图后端和区域在识别期间不能改：切换会让画面尺寸和坐标原点变化，已建的模板随之失效。
         self.preview_button.configure(state="disabled" if self._preview_busy else "normal")
+        snapshot = self._preview_snapshot
+        self.text_button.configure(state="normal" if not running and not self._preview_busy and
+                                   snapshot is not None and self.selected is not None and
+                                   self.selected.hwnd == snapshot[1] else "disabled")
         self.start_button.configure(
             text="继续识别" if lost else "开始识别",
             state="normal" if (lost or not running) else "disabled",
@@ -786,6 +865,9 @@ class CapturePage(ttk.Frame):
             status = self.service.take_status()
             if status is None:
                 break
+            if status.level == "error":
+                self._automation_error_at = max(self._automation_error_at, status.at)
+                self.automation_result = (None, False)
             # 横幅显示最近一条需要用户注意的信息；“问题已消除”的消息会替换掉之前的错误或警告。
             if status.level != "info" or status.clears_error:
                 latest_attention = status
@@ -794,7 +876,7 @@ class CapturePage(ttk.Frame):
             self._handle_window_lost(lost)
         update = self.service.take_update()
         if update is not None:
-            self._render_update(update.result, update.image)
+            self._render_update(update.result, update.image, update.text_reads, update.text_error)
         self._refresh_metrics()
         self._update_freeze_button()
         if latest_attention is not None:
@@ -804,18 +886,39 @@ class CapturePage(ttk.Frame):
             self._last_state = self.service.state
             self._update_controls()
 
-    def _render_update(self, result, image) -> None:
+    def _render_update(self, result, image, text_reads=(), text_error=None) -> None:
+        self.automation_result = (result, not text_error and result.captured_at_monotonic >= self._automation_error_at and not is_blank(image))
         height, width = image.shape[:2]
         specs = [
-            (detection.bbox, self._color_for(detection.category_id), f"{detection.category_name} {detection.score:.2f}")
+            (detection.bbox, self._color_for(detection.category_id),
+             detection.recognized_text if detection.recognized_text is not None else f"{detection.category_name} {detection.score:.2f}")
             for detection in result.detections
         ]
+        specs.extend((read.box, "#ffc857", read.text) for read in text_reads if not read.matched)
         self.canvas.set_image(image)
         self.canvas.set_overlays(specs)
-        self.view_label.configure(
-            text=f"帧 {result.frame_sequence} · {width}x{height} · {len(result.detections)} 个目标 · 识别 {result.processing_ms:.1f}ms"
-        )
+        summary = f"帧 {result.frame_sequence} · {width}x{height} · {len(result.detections)} 个目标 · 识别 {result.processing_ms:.1f}ms"
+        if text_error:
+            summary += " · OCR 暂不可用"
+        elif text_reads:
+            summary += f" · OCR {len(text_reads)} 行"
+        self.view_label.configure(text=summary)
         self._show_results(result)
+        self._render_text(text_reads, text_error)
+
+    def _render_text(self, reads, error, detections=(), *, preview=False):
+        if preview:
+            self.canvas.set_overlays((read.box, "#51d6aa" if read.matched else "#ffc857", read.text) for read in reads)
+            for detection in detections:
+                self._insert_detection(detection)
+        for read in reads:
+            if not read.matched:
+                x, y, w, h = read.box
+                self.results_tree.insert("", "end", values=(read.label, "OCR", f"{x}, {y}, {w}x{h}", "", read.text))
+        if error:
+            self.results_tree.insert("", "end", values=("文字识别暂不可用", "OCR", "", "", error))
+            if preview:
+                self.app.set_banner(f"图像预览已更新。文字识别失败。{error}", "warning")
 
     def _show_results(self, result) -> None:
         for item in self.results_tree.get_children():
@@ -823,18 +926,20 @@ class CapturePage(ttk.Frame):
         if result is None:
             return
         for detection in result.detections:
-            x, y, width, height = detection.bbox
-            center_x, center_y = detection.center
-            self.results_tree.insert(
-                "", "end",
-                values=(
-                    f"{detection.category_name} [{detection.category_id}]", f"{detection.score:.3f}",
-                    f"{x}, {y}, {width}x{height}", f"{center_x}, {center_y}", detection.template_id,
-                ),
-            )
+            self._insert_detection(detection)
+
+    def _insert_detection(self, detection):
+        x, y, width, height = detection.bbox
+        center_x, center_y = detection.center
+        text = detection.recognized_text
+        self.results_tree.insert("", "end", values=(
+            f"{detection.category_name} [{detection.category_id}]", "OCR" if text is not None else f"{detection.score:.3f}",
+            f"{x}, {y}, {width}x{height}", f"{center_x}, {center_y}", detection.template_id if text is None else text,
+        ))
 
     def _handle_window_lost(self, event: WindowLostEvent) -> None:
         """目标窗口失效：用识别服务重新枚举出的候选刷新窗口下拉框，提示用户重新选择，不替用户选择。"""
+        self.automation_result = (None, False)
         self._clear_selection()
         self.refresh_processes()  # 进程还在就保持选中；进程也没了就连它一起清掉
         self._set_windows(list(event.candidates))

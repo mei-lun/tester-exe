@@ -396,6 +396,29 @@ class TestPreviewAndResults:
         assert "帧 7" in str(page.view_label.cget("text")) and "2 个目标" in str(page.view_label.cget("text"))
         assert len(page.canvas._overlay_specs) == 2
 
+    def test_text_annotation_uses_preview_and_saves_live_category(self, make_page, monkeypatch):
+        from screenshot_recognition.text_recognition import TextRead
+
+        page, _app = make_page()
+        page.select_window(GAME.hwnd)
+        monkeypatch.setattr("screenshot_recognition.text_annotation.installed_languages", lambda: ("en-US",))
+        page._show_preview(textured(), GAME)
+        assert str(page.text_button.cget("state")) == "normal"
+        page.annotate_text()
+        dialog = page._text_window
+        try:
+            dialog.label.set("玩家 ID")
+            dialog.expected.set("Player7")
+            dialog.whole_image()
+            dialog.save()
+            assert page.text_categories() == {dialog.rule_id: "玩家 ID"}
+            assert page.text_store.load()[0].region == (0, 0, 320, 200)
+            page._render_text((TextRead("玩家 ID", "Player8", (30, 24, 30, 14), False),), None, preview=True)
+            rows = [page.results_tree.item(row, "values") for row in page.results_tree.get_children()]
+            assert rows[-1][-1] == "Player8"
+        finally:
+            dialog.destroy()
+
     def test_latest_warning_is_shown_in_the_banner(self, make_page):
         page, app = make_page()
         page.service._publish("info", "已加载")

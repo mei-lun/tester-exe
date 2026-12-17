@@ -57,7 +57,7 @@ if defined TESTBOX_PYTHON goto python_env
 set "PYTHON=%VENV%\Scripts\python.exe"
 set "PYTHONW=%VENV%\Scripts\pythonw.exe"
 if not exist "%PYTHONW%" goto python_create
-"%PYTHON%" -c "import tkinter, pythoncom, PIL, numpy, cv2" >nul 2>&1
+"%PYTHON%" -c "import tkinter, pythoncom, PIL, numpy, cv2; from winrt.windows.media.ocr import OcrEngine" >nul 2>&1
 if not errorlevel 1 goto python_ready
 echo [setup] the Python packages are missing from .venv, installing them
 call :packages

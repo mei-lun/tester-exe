@@ -98,9 +98,9 @@ def pump_until(app: wb.AppWindow, predicate, timeout: float = 5.0) -> None:
 
 
 class TestPages:
-    def test_two_pages_share_one_banner_log_pane_and_status_bar(self, make_app):
+    def test_four_pages_share_one_banner_log_pane_and_status_bar(self, make_app):
         app = make_app()
-        assert [app.tabs.tab(index, "text").strip() for index in app.tabs.tabs()] == ["窗口获取", "鼠标控制"]
+        assert [app.tabs.tab(index, "text").strip() for index in app.tabs.tabs()] == ["窗口获取", "鼠标控制", "状态机", "技能配置"]
         assert app.tabs.index(app.tabs.select()) == 0
         assert app.capture_page.master is app.tabs and app.mouse_page.master is app.tabs
         assert app.banner.master is app.root and app.status_bar.master is app.root
@@ -190,6 +190,42 @@ class TestStatusBar:
         mouse._armed = False
         mouse._update_controls()
         assert status(app) == STATUS_STOPPED and str(app.status_bar.cget("foreground")) != wb.BANNER_COLORS["error"]
+
+
+class TestAutomationPages:
+    def test_edits_connects_and_saves_graph(self, make_app, monkeypatch):
+        from state_machine import StateMachine
+
+        app = make_app()
+        page = app.state_page
+        monkeypatch.setattr("state_machine_page.simpledialog.askstring", lambda *_args, **_kwargs: "forest")
+        page.new()
+        page.library.selection_set(page.kinds.index("wait"))
+        page.add_node((240, 140))
+        assert page.selected == "wait_1"
+        page.params.delete("1.0", "end")
+        page.params.insert("1.0", '{"duration_ms": 700}')
+        page.apply()
+        page.connection = ("start", "next")
+        page._connect("wait_1")
+        page.connection = ("wait_1", "completed")
+        page._connect("end")
+        page.save()
+        saved = StateMachine.from_json(page.path.read_text(encoding="utf-8"))
+        assert saved == page.machine and not page.dirty
+        assert ("wait_1", "completed", "end") in [(edge.source, edge.port, edge.target) for edge in saved.edges]
+
+    def test_skill_page_saves_and_refreshes_fourth_tab(self, make_app):
+        from state_machine.skills import SkillBook
+
+        app = make_app()
+        raw = app.skill_page.book.to_dict()
+        raw["skills"]["attack"] = {"name": "普通攻击", "keys": "J"}
+        raw["groups"]["loop"] = {"name": "常规", "skills": ["attack"]}
+        app.skill_page._save(raw)
+        saved = SkillBook.load(app.skill_page.path)
+        assert saved.groups["loop"].skills == ("attack",)
+        assert app.skill_page.trees["skills"].exists("attack")
 
 
 class TestLogging:

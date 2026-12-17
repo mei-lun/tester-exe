@@ -57,13 +57,14 @@ class Frame:
 
 @dataclass(frozen=True)
 class Detection:
-    """单个检测结果。score 是模板匹配相似度，不是经校准的概率。"""
+    """模板命中时 score 是相似度。OCR 文本命中用 1.0 标记，表示已通过文本规则。"""
 
     category_id: str
     category_name: str
     score: float
     bbox: Bbox
     template_id: str
+    recognized_text: str | None = None
 
     @property
     def center(self) -> tuple[int, int]:
@@ -73,7 +74,7 @@ class Detection:
     def to_dict(self) -> dict[str, Any]:
         x, y, width, height = self.bbox
         center_x, center_y = self.center
-        return {
+        data = {
             "category_id": self.category_id,
             "category_name": self.category_name,
             "score": round(self.score, 4),
@@ -81,6 +82,9 @@ class Detection:
             "center": [center_x, center_y],
             "template_id": self.template_id,
         }
+        if self.recognized_text is not None:
+            data.update(source="ocr", text=self.recognized_text)
+        return data
 
 
 @dataclass(frozen=True)

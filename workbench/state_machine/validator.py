@@ -50,9 +50,9 @@ def check_value(value, rule, path, references):
                 yield from check_value(item, props[key], f"{path}.{key}", references)
         if "metric" in props and "value" in value:
             metric, op, name, expected = (value.get(k) for k in ("metric", "op", "name", "value"))
-            if metric in ("visible_count", "variable") and not (isinstance(name, str) and name.strip()):
+            if metric in ("visible_count", "no_target_ms", "variable") and not (isinstance(name, str) and name.strip()):
                 yield f"{path} 的 {metric} 条件需要 name"
-            if metric == "visible_count" and isinstance(name, str) and references.get("category") is not None and name not in references["category"]:
+            if metric in ("visible_count", "no_target_ms") and isinstance(name, str) and references.get("category") is not None and name not in references["category"]:
                 yield f"{path} 引用不存在的类别 {name!r}"
             if metric in ("map_elapsed_ms", "no_target_ms", "visible_count", "empty_patrol_rounds"):
                 if type(expected) not in (int, float) or not 0 <= expected <= 10**12:
@@ -111,6 +111,10 @@ def validate_machine(
             action = node.params.get("action")
             if isinstance(action, str) and action not in action_set:
                 result.append(Diagnostic("error", f"未配置动作 {action!r}", node.id))
+        if node.type == "mouse_action":
+            keys = node.params.keys()
+            if ("target" in keys and keys & {"x", "y"}) or ("target" not in keys and not {"x", "y"} <= keys):
+                result.append(Diagnostic("error", "鼠标动作需要一个目标变量，或者同时填写截图坐标 x、y", node.id))
         if node.type == "call_machine" and node.params.get("machine") == machine.id:
             result.append(Diagnostic("error", "子状态机不能调用自身", node.id))
 
@@ -142,6 +146,8 @@ def validate_machine(
         info = NODE_DEFINITIONS.get(node.type)
         if info:
             for port in info.ports(node.params):
+                if port == "interrupted" and "interrupt" not in node.params:
+                    continue
                 if (node_id, port) not in edges:
                     severity = "error" if port == "next" or node.type == "condition" else "warning"
                     result.append(Diagnostic(severity, f"端口 {port!r} 未连接，触发时会停止", node_id))

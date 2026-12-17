@@ -12,12 +12,12 @@ import enum
 import logging
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 import numpy as np
 
-from .capture_scheduler import CaptureScheduler
+from .capture_scheduler import CaptureScheduler, is_blank
 from .config import AppConfig, parse_interval_ms, with_interval
 from .latest_frame import EventMailbox, LatestFrameBuffer
 from .matcher import Matcher
@@ -50,6 +50,8 @@ class RecognitionUpdate:
 
     result: RecognitionResult
     image: np.ndarray  # 只读
+    text_reads: tuple = ()
+    text_error: str | None = None
 
 
 @dataclass(frozen=True)
@@ -127,6 +129,7 @@ class RecognitionService:
         self._callbacks: list[Callable[[RecognitionResult], None]] = []
 
         self._matcher: Matcher | None = None
+        self.text_recognizer = None
         self._template_count = 0
         self._recognition_thread: threading.Thread | None = None
         self._sampler_thread: threading.Thread | None = None
@@ -158,7 +161,7 @@ class RecognitionService:
                 expected_size=self.config.capture.expected_size,
             )
             matcher = self._build_matcher(library.templates)
-            if not matcher.templates:
+            if not matcher.templates and not self.text_recognizer:
                 raise ServiceError(
                     "模板库中没有可用的模板，请先在标注界面框选对象并保存模板。", library.problems
                 )
@@ -310,7 +313,7 @@ class RecognitionService:
             default_threshold=config.recognition.default_threshold,
             expected_size=config.capture.expected_size,
         )
-        if not library.templates:
+        if not library.templates and not self.text_recognizer:
             self._publish("error", "模板库中没有可用的模板，识别已停止。")
             self.stop()
             return library.problems
@@ -454,6 +457,7 @@ class RecognitionService:
                 matcher = self._matcher
             if matcher is None:
                 continue
+            reads, text_error = (), None
             try:
                 result = matcher.detect(frame)
             except Exception as exc:  # noqa: BLE001 - 错误不得无声杀死工作线程
@@ -462,12 +466,23 @@ class RecognitionService:
                 logger.exception("识别失败 frame=%s", frame.sequence)
                 self._publish("error", f"识别异常（帧 {frame.sequence}）: {exc}")
                 continue
+            recognizer = self.text_recognizer
+            if recognizer is not None:
+                if not is_blank(frame.image):
+                    try:
+                        reads, detections = recognizer.detect(frame.image)
+                        finished = time.monotonic()
+                        result = replace(result, detections=result.detections + detections,
+                                         processed_at_monotonic=finished,
+                                         processing_ms=result.processing_ms + (finished - result.processed_at_monotonic) * 1000)
+                    except Exception as exc:
+                        text_error = str(exc) or type(exc).__name__
             with self._lock:
                 self._processed += 1
                 self._last_result = result
                 self._last_image = frame.image
                 callbacks = list(self._callbacks)
-            self._updates.publish(RecognitionUpdate(result, frame.image))
+            self._updates.publish(RecognitionUpdate(result, frame.image, reads, text_error))
             for callback in callbacks:
                 try:
                     callback(result)

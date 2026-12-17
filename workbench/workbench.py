@@ -1,7 +1,7 @@
 """TestBox 工作台：双击仓库根目录的 start.cmd 打开的界面。
 
 第一页“窗口获取”就是原来的截图模板识别（引擎在 screenshot_recognition/ 里，界面在 capture_page.py），
-第二页“鼠标控制”输入坐标去模拟鼠标（mouse_page.py）。横幅、日志和状态栏在主窗口里，两页共用。
+第二页调试鼠标与键盘，第三页编排状态机，第四页配置技能。各页共用横幅、日志和状态栏。
 
 用法：
     python workbench.py                 打开界面
@@ -71,6 +71,8 @@ try:
     from capture_page import CapturePage
     from coordinates import mapping_for
     from mouse_page import MousePage
+    from state_machine_page import MachinePage
+    from skill_page import SkillPage
     from screenshot_recognition import __version__
     from screenshot_recognition.config import DEFAULT_CONFIG_PATH, AppConfig, ConfigError, load_config
     from screenshot_recognition.logging_setup import QueueLogHandler, set_log_level, set_package_level, setup_logging
@@ -102,7 +104,7 @@ def window_metrics(root: tk.Tk) -> tuple[int, int, int, int, int, int]:
 
 
 class AppWindow:
-    """主窗口：两页，加上两页共用的横幅、日志和状态栏。所有控件都只在主线程访问。"""
+    """四页工作台共用横幅、日志和状态栏。控件只在主线程访问。"""
 
     def __init__(
         self,
@@ -186,6 +188,10 @@ class AppWindow:
         self.mouse_page = MousePage(self.tabs, self)
         self.tabs.add(self.capture_page, text=" 窗口获取 ")
         self.tabs.add(self.mouse_page, text=" 鼠标控制 ")
+        self.state_page = MachinePage(self.tabs, self)
+        self.skill_page = SkillPage(self.tabs, self)
+        self.tabs.add(self.state_page, text=" 状态机 ")
+        self.tabs.add(self.skill_page, text=" 技能配置 ")
 
     def _load_controller(self) -> None:
         # 输入组件加载不出来不影响第一页；第二页启用时会说明原因。
@@ -207,6 +213,9 @@ class AppWindow:
         """第一页选中的目标窗口换了或者没了：第二页跟着改。"""
         if self.mouse_page is not None:
             self.mouse_page.target_changed()
+        if getattr(self, "state_page", None) is not None and self.state_page.active:
+            self.state_page.stop()
+            self.set_banner("目标窗口已改变，状态机已停止", "warning")
 
     def validate_target(self) -> None:
         """发鼠标输入以前再核对一次：窗口还在，而且还是原来那个进程的。"""
@@ -278,6 +287,7 @@ class AppWindow:
             return
         try:
             self.capture_page.poll()
+            self.state_page.poll()
             self._drain_log()
         finally:
             if not self.closing:
@@ -321,6 +331,7 @@ class AppWindow:
         if self.closing:
             return
         self.closing = True
+        self.state_page.stop()
         self.mouse_page.close()
         stuck = self.capture_page.close()
         if self.controller is not None:
